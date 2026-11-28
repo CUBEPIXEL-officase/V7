@@ -15039,6 +15039,124 @@ export const Room3DScene: React.FC = () => {
         coloredRoomGroup.add(centerRugGroup);
       }
 
+      // --- 5B-PURPLE. DANCE PRACTICE ROOM (「練舞空間」) WHITE 7-TIER SQUARE CUBBY CABINET (鏡子靠牆最右側 7 格正方形白色收納櫃) ---
+      if (roomId === 'purple') {
+        const danceCabGroup = new THREE.Group();
+        const CAB_OUTER_W = 0.40; // 每格 40*40 公分
+        const CAB_DEPTH = 0.32;   // 深度 32 公分
+        const CAB_SIDE_THICK = 0.04; // 內寬 32 公分 (40cm - 2*4cm = 32cm)
+        const CAB_SHELF_THICK = 0.02; // 每塊隔板厚度 2 公分
+        const TIER_COUNT = 7;
+        const TIER_PITCH = 0.40; // 每格高度 40 公分
+        const CAB_TOTAL_H = TIER_COUNT * TIER_PITCH; // 2.80 公尺高
+        const CAB_INNER_W = CAB_OUTER_W - CAB_SIDE_THICK * 2; // 0.32 公尺 (32cm)
+
+        const whiteMat = new THREE.MeshStandardMaterial({
+          color: 0xfafafa,
+          roughness: 0.36,
+          metalness: 0.02,
+          envMapIntensity: 0.42,
+        });
+
+        // 1. Left & Right Thick Vertical Panels (4cm thick each -> inner width 32cm)
+        const sidePanelGeo = new THREE.BoxGeometry(CAB_SIDE_THICK, CAB_TOTAL_H, CAB_DEPTH);
+        [-1, 1].forEach((side) => {
+          const sidePanel = new THREE.Mesh(sidePanelGeo, whiteMat);
+          sidePanel.position.set(side * (CAB_OUTER_W / 2 - CAB_SIDE_THICK / 2), CAB_TOTAL_H / 2, 0);
+          sidePanel.castShadow = true;
+          sidePanel.receiveShadow = true;
+          danceCabGroup.add(sidePanel);
+        });
+
+        // 2. 8 Horizontal Shelves (Base, 6 Dividers, and Top Cap)
+        const shelfGeo = new THREE.BoxGeometry(CAB_INNER_W, CAB_SHELF_THICK, CAB_DEPTH - 0.008);
+        for (let i = 0; i <= TIER_COUNT; i++) {
+          const sy = i === 0 
+            ? CAB_SHELF_THICK / 2 
+            : i === TIER_COUNT 
+              ? CAB_TOTAL_H - CAB_SHELF_THICK / 2 
+              : i * TIER_PITCH;
+          const shelf = new THREE.Mesh(shelfGeo, whiteMat);
+          shelf.position.set(0, sy, -0.004);
+          shelf.castShadow = true;
+          shelf.receiveShadow = true;
+          danceCabGroup.add(shelf);
+        }
+
+        // 3. Thin White Backing Board
+        const backPanel = new THREE.Mesh(
+          new THREE.BoxGeometry(CAB_OUTER_W - 0.004, CAB_TOTAL_H - 0.004, 0.008),
+          whiteMat
+        );
+        backPanel.position.set(0, CAB_TOTAL_H / 2, CAB_DEPTH / 2 - 0.004);
+        backPanel.receiveShadow = true;
+        danceCabGroup.add(backPanel);
+
+        // 4. Studio Props in decorative compartments (keeping Tier 5 / 3rd from bottom completely clean for the key)
+        // Compartments from bottom up:
+        // Tier 0 (bottom): Neat dance sneakers
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.65 });
+        [-0.07, 0.07].forEach((sx) => {
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.045, 0.20), shoeMat);
+          shoe.position.set(sx, CAB_SHELF_THICK + 0.022, -0.02);
+          shoe.castShadow = true;
+          danceCabGroup.add(shoe);
+        });
+
+        // Tier 1 (2nd from bottom): Rolled studio towel
+        const towelMat = new THREE.MeshStandardMaterial({ color: 0xede9fe, roughness: 0.85 });
+        const towel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 16), towelMat);
+        towel.rotation.z = Math.PI / 2;
+        towel.position.set(0, TIER_PITCH + CAB_SHELF_THICK + 0.05, -0.01);
+        towel.castShadow = true;
+        danceCabGroup.add(towel);
+
+        // Tier 2 (3rd from bottom = 5th from top): RESERVED FOR KEY! (clean & open)
+
+        // Tier 3 (4th from bottom): Sleek modern white studio tumbler
+        const bottleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.2 });
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.18, 16), bottleMat);
+        bottle.position.set(0, 3 * TIER_PITCH + CAB_SHELF_THICK + 0.09, -0.03);
+        bottle.castShadow = true;
+        danceCabGroup.add(bottle);
+
+        // Tier 6 (top-most): Minimalist decorative plant pot
+        const potMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.08, 16), potMat);
+        pot.position.set(0, 6 * TIER_PITCH + CAB_SHELF_THICK + 0.04, -0.02);
+        danceCabGroup.add(pot);
+
+        const plantGreenMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.7 });
+        const plant = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), plantGreenMat);
+        plant.scale.set(1.2, 0.9, 1.2);
+        plant.position.set(0, 6 * TIER_PITCH + CAB_SHELF_THICK + 0.09, -0.02);
+        danceCabGroup.add(plant);
+
+        // Position against the mirror wall on the far right (X = 2.0 - baseboard 0.04 - CAB_OUTER_W/2 = 1.76)
+        // Back of cabinet sits against mirror at Z = +PR_SIZE / 2 = +3.5
+        const CAB_X = 2.0 - 0.04 - CAB_OUTER_W / 2; // 1.76
+        const CAB_Z = PR_SIZE / 2 - 0.005 - CAB_DEPTH / 2; // 3.335
+        danceCabGroup.position.set(CAB_X, 0, CAB_Z);
+        coloredRoomGroup.add(danceCabGroup);
+
+        // Soft studio fill light highlighting the cabinet & its compartments
+        const cabLight = new THREE.PointLight(0xfff7ed, 0.85, 5.2, 1.25);
+        cabLight.position.set(CAB_X - 0.35, 1.50, CAB_Z - 0.65);
+        coloredRoomGroup.add(cabLight);
+
+        // 候選位置：練舞空間 櫃子第五格(下面數上來第三格)裡面
+        // 5th compartment from top = 3rd compartment from bottom (tier index 2 from bottom)
+        // Shelf surface is at y = 2 * TIER_PITCH + CAB_SHELF_THICK / 2
+        const TIER5_KEY_Y = 2 * TIER_PITCH + CAB_SHELF_THICK / 2 + 0.012; // ~0.822m
+        keySpawnSlots.push({
+          slotId: 'dance_cabinet_tier5',
+          roomId: 'purple',
+          parent: danceCabGroup,
+          position: [0, TIER5_KEY_Y, -0.03],
+          rotation: [-Math.PI / 2, 0, 0.28],
+        });
+      }
+
       // --- 5B-GREEN. MINI PIXEL MEMORIAL HALL (「迷你像素紀念館」) WHITE CURTAIN + 1ST-GEN DESKTOP TRANSITION ---
       // Placed on cBackWall (Z = +PR_SIZE / 2 = +3.5, facing -Z), directly opposite & parallel to the entrance door wall.
       if (roomId === 'green') {
