@@ -40,7 +40,7 @@ export const Room3DScene: React.FC = () => {
   const SEATED_HEIGHT = 0.68; // 坐姿視線高度
   const SEATED_Z = 1.15; // 圓形茶几南側坐墊位置 (圓几半徑 0.85m + 坐墊中心 0.30m)
 
-  type ExtraRoomId = 'purple' | 'green' | 'gold' | 'pink' | 'cyan' | 'cyan_b1' | 'royalblue' | 'brown' | 'bathroom' | 'basement';
+  type ExtraRoomId = 'purple' | 'green' | 'gold' | 'pink' | 'cyan' | 'cyan_b1' | 'royalblue' | 'brown' | 'bathroom' | 'basement' | 'blacklace';
   type RoomId = 'lobby' | ExtraRoomId;
   const isLobbyStyleRoom = (id: RoomId) => id === 'lobby' || id === 'royalblue' || id === 'brown';
   const isFoyerRoom = (id: RoomId) => id === 'cyan' || id === 'cyan_b1';
@@ -89,10 +89,52 @@ export const Room3DScene: React.FC = () => {
   const [isLobbyLetterOpen, setIsLobbyLetterOpen] = useState(false);
   const isLobbyLetterOpenRef = useRef(false);
   const [viewLocation, setViewLocation] = useState<
-    'table' | 'cabinet' | 'door' | 'door2' | 'center' | 'desk' | 'capsule' | 'board' | 'showcase' | 'tub' | 'balcony' | 'chair' | 'secret' | 'bsmt_desk'
+    | 'table'
+    | 'cabinet'
+    | 'door'
+    | 'door2'
+    | 'center'
+    | 'desk'
+    | 'capsule'
+    | 'board'
+    | 'showcase'
+    | 'tub'
+    | 'balcony'
+    | 'chair'
+    | 'secret'
+    | 'bsmt_desk'
+    | 'bl_desk'
+    | 'bl_cabinet'
+    | 'bl_table'
+    | 'bl_bed'
+    | 'bl_sofa'
+    | 'bl_chair1'
+    | 'bl_chair2'
+    | 'bl_bed_lie'
   >('table');
   const viewLocationRef = useRef<
-    'table' | 'cabinet' | 'door' | 'door2' | 'center' | 'desk' | 'capsule' | 'board' | 'showcase' | 'tub' | 'balcony' | 'chair' | 'secret' | 'bsmt_desk'
+    | 'table'
+    | 'cabinet'
+    | 'door'
+    | 'door2'
+    | 'center'
+    | 'desk'
+    | 'capsule'
+    | 'board'
+    | 'showcase'
+    | 'tub'
+    | 'balcony'
+    | 'chair'
+    | 'secret'
+    | 'bsmt_desk'
+    | 'bl_desk'
+    | 'bl_cabinet'
+    | 'bl_table'
+    | 'bl_bed'
+    | 'bl_sofa'
+    | 'bl_chair1'
+    | 'bl_chair2'
+    | 'bl_bed_lie'
   >('table');
   const [activeRoom, setActiveRoom] = useState<RoomId>('lobby');
   const activeRoomRef = useRef<RoomId>('lobby');
@@ -139,6 +181,9 @@ export const Room3DScene: React.FC = () => {
   const capsuleMainLightBackRef = useRef<THREE.PointLight | null>(null);
   const capsuleMainLightFrontRef = useRef<THREE.PointLight | null>(null);
   const capsuleLightModeRef = useRef<number>(0); // 0: 白色, 1: 藍色, 2: 藍色燈條, 3: 關燈
+  const naoClockHourRef = useRef<THREE.Group | null>(null);
+  const naoClockMinuteRef = useRef<THREE.Group | null>(null);
+  const naoClockSecondRef = useRef<THREE.Group | null>(null);
 
   // 7 Keys Collection System Refs & State
   const [heldKeysState, setHeldKeysState] = useState<string[]>([]);
@@ -205,6 +250,14 @@ export const Room3DScene: React.FC = () => {
 
   // Green Room (迷你像素紀念館) Wall White Curtain & 1st-Gen Desktop Transition Animator Ref
   const greenScreenAnimatorRef = useRef<{ update: (delta: number) => void } | null>(null);
+  // Black Lace Room (黑紫蕾絲房) Starry Ceiling Gradient Glow & Interactive Furniture Refs
+  const blackLaceCeilingAnimatorRef = useRef<{ update: (delta: number) => void } | null>(null);
+  const blSofaGroupRef = useRef<THREE.Group | null>(null);
+  const blSofaHitboxRef = useRef<THREE.Mesh | null>(null);
+  const blChairGroupsRef = useRef<THREE.Group[]>([]);
+  const blChairHitboxesRef = useRef<THREE.Mesh[]>([]);
+  const blBedGroupRef = useRef<THREE.Group | null>(null);
+  const blBedHitboxRef = useRef<THREE.Mesh | null>(null);
 
   // Pink Room Recessed Bookcase Tier-3 Secret Yellow Book & Control Lever Refs (3-click pull-out + secret sinking mechanism)
   const recessedBookcaseGroupRef = useRef<THREE.Group | null>(null);
@@ -309,8 +362,8 @@ export const Room3DScene: React.FC = () => {
     ),
     bathroom: createInitialExtraRoomState(), // Top: 銀色(回阿璃的宿舍), 其餘三個黑色
     cyan: createInitialExtraRoomState(
-      [0x111216, 0x111216, 0x111216, 0x06b6d4],
-      [false, false, false, true],
+      [0x111216, 0x9333ea, 0x111216, 0x06b6d4],
+      [false, true, false, true],
       3,
       Math.PI / 2
     ),
@@ -334,6 +387,12 @@ export const Room3DScene: React.FC = () => {
     ),
     basement: createInitialExtraRoomState(
       [0xe8eef5, 0x111216, 0x111216, 0x111216], // Top: 銀色(回阿璃的宿舍), 其餘三個黑色
+      [true, false, false, false],
+      0,
+      0
+    ),
+    blacklace: createInitialExtraRoomState(
+      [0xe8eef5, 0x111216, 0x111216, 0x111216], // Top: 銀色(回二樓門廊), 其餘三個黑色
       [true, false, false, false],
       0,
       0
@@ -984,6 +1043,10 @@ export const Room3DScene: React.FC = () => {
       showFloorLabel: boolean;
       floorLabelTexture?: THREE.Texture;
       accentWoodTint?: number;
+      leafWoodTint?: number;
+      recessWoodTint?: number;
+      hardwareTint?: number;
+      customWoodTexture?: THREE.Texture;
       isRusticArchedOak?: boolean;
       oakDoorTexture?: THREE.Texture;
       cuteRoomPlaqueTexture?: THREE.Texture;
@@ -1000,26 +1063,27 @@ export const Room3DScene: React.FC = () => {
       const FD_FRAME_D = 0.13;
 
       const frameMat = new THREE.MeshStandardMaterial({
-        map: isArched ? opts.oakDoorTexture : undefined,
+        map: isArched ? opts.oakDoorTexture : opts.customWoodTexture,
         color: isArched ? 0xe5d4bc : (opts.accentWoodTint ?? 0x1f120a),
         roughness: isArched ? 0.50 : 0.48,
         metalness: isArched ? 0.02 : 0.12,
         envMapIntensity: isArched ? 0.58 : 0.82,
       });
       const leafMat = new THREE.MeshStandardMaterial({
-        map: isArched ? opts.oakDoorTexture : undefined,
-        color: isArched ? 0xf6eee2 : 0x2c170d,
+        map: isArched ? opts.oakDoorTexture : opts.customWoodTexture,
+        color: isArched ? 0xf6eee2 : (opts.leafWoodTint ?? 0x2c170d),
         roughness: isArched ? 0.46 : 0.42,
         metalness: isArched ? 0.02 : 0.08,
         envMapIntensity: isArched ? 0.62 : 0.85,
       });
       const recessMat = new THREE.MeshStandardMaterial({
-        color: isArched ? 0xc4ad8f : 0x221008,
+        map: isArched ? undefined : opts.customWoodTexture,
+        color: isArched ? 0xc4ad8f : (opts.recessWoodTint ?? 0x221008),
         roughness: 0.52,
         metalness: 0.03,
       });
       const doorBrassMat = new THREE.MeshStandardMaterial({
-        color: isArched ? 0x3b332d : 0xdfb15b,
+        color: isArched ? 0x3b332d : (opts.hardwareTint ?? 0xdfb15b),
         roughness: isArched ? 0.36 : 0.22,
         metalness: isArched ? 0.76 : 0.90,
         envMapIntensity: 1.25,
@@ -7146,6 +7210,211 @@ export const Room3DScene: React.FC = () => {
         deskUmiriCardGroup.rotation.y = -0.14;
         deskGroup.add(deskUmiriCardGroup);
 
+        // Black Metallic Cylindrical Artifact with Photo-Mapped Textures & Pink Bunny Window Core on Study Desk (書桌上的黑色圓柱體，同膠囊艙尺寸與實拍貼圖)
+        const deskCylGroup = new THREE.Group();
+        const DCYL_OUTER_R = 0.031;
+        const DCYL_INNER_R = 0.0266;
+        const DCYL_CORE_R = 0.0238;
+        const DCYL_H = 0.114;
+
+        const deskCylInnerTex = textureLoader.load('/assets/shelf_cyl_inner_tex.webp');
+        deskCylInnerTex.colorSpace = THREE.SRGBColorSpace;
+        deskCylInnerTex.wrapS = THREE.RepeatWrapping;
+        deskCylInnerTex.wrapT = THREE.ClampToEdgeWrapping;
+        deskCylInnerTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        extraRoomTexturesToDispose.push(deskCylInnerTex);
+
+        const deskCylOuterTex = textureLoader.load('/assets/shelf_cyl_outer_tex.webp');
+        deskCylOuterTex.colorSpace = THREE.SRGBColorSpace;
+        deskCylOuterTex.wrapS = THREE.RepeatWrapping;
+        deskCylOuterTex.wrapT = THREE.ClampToEdgeWrapping;
+        deskCylOuterTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        extraRoomTexturesToDispose.push(deskCylOuterTex);
+
+        const deskCylOuterBump = textureLoader.load('/assets/shelf_cyl_outer_bump.webp');
+        deskCylOuterBump.wrapS = THREE.RepeatWrapping;
+        deskCylOuterBump.wrapT = THREE.ClampToEdgeWrapping;
+        deskCylOuterBump.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        extraRoomTexturesToDispose.push(deskCylOuterBump);
+
+        const deskCylOuterMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          map: deskCylOuterTex,
+          bumpMap: deskCylOuterBump,
+          bumpScale: 0.0014,
+          roughness: 0.34,
+          metalness: 0.32,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.22,
+          envMapIntensity: 1.15,
+        });
+        const deskCylBlackCapMat = new THREE.MeshPhysicalMaterial({
+          color: 0x181a20,
+          roughness: 0.24,
+          metalness: 0.28,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 1.15,
+        });
+
+        const deskInnerSleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(DCYL_CORE_R - 0.0002, DCYL_CORE_R - 0.0002, DCYL_H - 0.012, 32),
+          new THREE.MeshStandardMaterial({
+            color: 0xdba1b6,
+            roughness: 0.76,
+            metalness: 0.02,
+            envMapIntensity: 0.32,
+          })
+        );
+        deskInnerSleeve.position.y = DCYL_H / 2;
+        deskCylGroup.add(deskInnerSleeve);
+
+        const deskInnerCoreMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(DCYL_CORE_R, DCYL_CORE_R, 0.068, 40, 1, true),
+          new THREE.MeshStandardMaterial({
+            map: deskCylInnerTex,
+            roughness: 0.72,
+            metalness: 0.02,
+            envMapIntensity: 0.38,
+          })
+        );
+        deskInnerCoreMesh.position.y = 0.059;
+        deskInnerCoreMesh.rotation.y = Math.PI;
+        deskCylGroup.add(deskInnerCoreMesh);
+
+        const assignDeskCylUVs = (geo: THREE.BufferGeometry, yOffset: number) => {
+          const outGeo = geo.index ? geo.toNonIndexed() : geo;
+          const posAttr = outGeo.attributes.position as THREE.BufferAttribute;
+          const uvArr = new Float32Array(posAttr.count * 2);
+          for (let i = 0; i < posAttr.count; i += 3) {
+            const us: number[] = [];
+            for (let k = 0; k < 3; k++) {
+              const idx = i + k;
+              const wx = posAttr.getX(idx);
+              const wy = posAttr.getY(idx) + yOffset;
+              const wz = posAttr.getZ(idx);
+              const theta = Math.atan2(wx, wz);
+              const u = theta / (Math.PI * 2) + 0.5;
+              const v = THREE.MathUtils.clamp(wy / DCYL_H, 0, 1);
+              us.push(u);
+              uvArr[idx * 2] = u;
+              uvArr[idx * 2 + 1] = v;
+            }
+            const uMin = Math.min(us[0], us[1], us[2]);
+            const uMax = Math.max(us[0], us[1], us[2]);
+            if (uMax - uMin > 0.5) {
+              for (let k = 0; k < 3; k++) {
+                const idx = i + k;
+                if (uvArr[idx * 2] < 0.5) uvArr[idx * 2] += 1.0;
+              }
+            }
+          }
+          outGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+          outGeo.computeVertexNormals();
+          return outGeo;
+        };
+
+        const makeDeskShellArc = (
+          rIn: number,
+          rOut: number,
+          h: number,
+          startAng: number,
+          endAng: number,
+          yPos: number,
+          mat: THREE.Material
+        ) => {
+          const s = new THREE.Shape();
+          s.absarc(0, 0, rOut, startAng, endAng, false);
+          s.absarc(0, 0, rIn, endAng, startAng, true);
+          s.closePath();
+          const rawGeo = new THREE.ExtrudeGeometry(s, {
+            depth: h,
+            bevelEnabled: false,
+            curveSegments: 36,
+          });
+          rawGeo.rotateX(-Math.PI / 2);
+          const geo = assignDeskCylUVs(rawGeo, yPos);
+          rawGeo.dispose();
+          const m = new THREE.Mesh(geo, mat);
+          m.position.y = yPos;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          return m;
+        };
+
+        // Back & side wall leaving rectangular front bunny window open across theta ∈ [-0.62, +0.62]
+        deskCylGroup.add(
+          makeDeskShellArc(
+            DCYL_INNER_R,
+            DCYL_OUTER_R,
+            0.0660,
+            -Math.PI / 2 + 0.62,
+            (3 * Math.PI) / 2 - 0.62,
+            0.0260,
+            deskCylOuterMat
+          )
+        );
+        // Full 360° upper crown collar (carries top ribs & '+' screw emblem)
+        deskCylGroup.add(
+          makeDeskShellArc(DCYL_INNER_R, DCYL_OUTER_R, 0.0220, 0, Math.PI * 2, 0.0920, deskCylOuterMat)
+        );
+        // Full 360° lower collar & base skirt
+        deskCylGroup.add(
+          makeDeskShellArc(DCYL_INNER_R, DCYL_OUTER_R, 0.0260, 0, Math.PI * 2, 0, deskCylOuterMat)
+        );
+        // Subtle 3D protrusion on top forehead '+' circular screw emblem preserving photo UVs
+        deskCylGroup.add(
+          makeDeskShellArc(
+            DCYL_OUTER_R - 0.001,
+            DCYL_OUTER_R + 0.0014,
+            0.0110,
+            -Math.PI / 2 - 0.17,
+            -Math.PI / 2 + 0.17,
+            0.0970,
+            deskCylOuterMat
+          )
+        );
+
+        const deskTopCapPlateRaw = new THREE.CylinderGeometry(DCYL_OUTER_R - 0.002, DCYL_OUTER_R, 0.005, 32);
+        const deskTopCapPlateGeo = assignDeskCylUVs(deskTopCapPlateRaw, DCYL_H - 0.0025);
+        deskTopCapPlateRaw.dispose();
+        const deskTopCapPlate = new THREE.Mesh(deskTopCapPlateGeo, deskCylOuterMat);
+        deskTopCapPlate.position.y = DCYL_H - 0.0025;
+        deskTopCapPlate.castShadow = true;
+        deskCylGroup.add(deskTopCapPlate);
+
+        const capW = 0.023;
+        const capD = 0.019;
+        const capR = 0.0045;
+        const capShape = new THREE.Shape();
+        capShape.moveTo(-capW / 2 + capR, -capD / 2);
+        capShape.lineTo(capW / 2 - capR, -capD / 2);
+        capShape.quadraticCurveTo(capW / 2, -capD / 2, capW / 2, -capD / 2 + capR);
+        capShape.lineTo(capW / 2, capD / 2 - capR);
+        capShape.quadraticCurveTo(capW / 2, capD / 2, capW / 2 - capR, capD / 2);
+        capShape.lineTo(-capW / 2 + capR, capD / 2);
+        capShape.quadraticCurveTo(-capW / 2, capD / 2, -capW / 2, capD / 2 - capR);
+        capShape.lineTo(-capW / 2, -capD / 2 + capR);
+        capShape.quadraticCurveTo(-capW / 2, -capD / 2, -capW / 2 + capR, -capD / 2);
+        const capLugGeo = new THREE.ExtrudeGeometry(capShape, {
+          depth: 0.0115,
+          bevelEnabled: true,
+          bevelThickness: 0.0014,
+          bevelSize: 0.0012,
+          bevelSegments: 2,
+          curveSegments: 8,
+        });
+        capLugGeo.rotateX(-Math.PI / 2);
+        const capLugMesh = new THREE.Mesh(capLugGeo, deskCylBlackCapMat);
+        capLugMesh.position.y = DCYL_H - 0.0005;
+        capLugMesh.castShadow = true;
+        deskCylGroup.add(capLugMesh);
+
+        deskCylGroup.scale.setScalar(0.72);
+        deskCylGroup.position.set(0.14, DESK_H, 0.14);
+        deskCylGroup.rotation.y = -0.45;
+        deskGroup.add(deskCylGroup);
+
         // 候選位置 9：地下室 阿璃的宿舍區 書桌的桌上
         keySpawnSlots.push({
           slotId: 'pink_study_desk',
@@ -8348,6 +8617,143 @@ export const Room3DScene: React.FC = () => {
           stackY += SHIRT_H * 0.94;
         });
 
+        // Bandai 30MS Option Hair Style Parts Vol.10 Box placed in 1st (Rightmost) Cube Shelf Column, 2nd Row (第一個/最右邊的格子櫃第二格)
+        {
+          const load30msTex = (url: string) => {
+            const t = textureLoader.load(url);
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            extraRoomTexturesToDispose.push(t);
+            return t;
+          };
+          const box30msFrontTex = load30msTex('/assets/box_30ms_front.webp');
+          const box30msLeftTex = load30msTex('/assets/box_30ms_left.webp');
+          const box30msRightTex = load30msTex('/assets/box_30ms_right.webp');
+
+          const create30msSecondaryPanelTex = (variant: 'top' | 'bottom' | 'back') => {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = variant === 'back' ? 640 : 192;
+            const ctx = c.getContext('2d');
+            if (ctx) {
+              const w = c.width;
+              const h = c.height;
+              ctx.fillStyle = '#eceff3';
+              ctx.fillRect(0, 0, w, h);
+
+              ctx.strokeStyle = 'rgba(180, 190, 204, 0.25)';
+              ctx.lineWidth = 1.5;
+              for (let gy = 0; gy < h; gy += 28) {
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(w, gy);
+                ctx.stroke();
+              }
+
+              if (variant === 'top') {
+                ctx.fillStyle = '#e79ab2';
+                ctx.fillRect(0, 0, w, 46);
+                ctx.fillStyle = '#1d2026';
+                ctx.fillRect(0, h - 28, w, 28);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 28px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('30MS OPTION HAIR STYLE PARTS Vol.10', w / 2, h / 2 + 12);
+              } else if (variant === 'back') {
+                ctx.fillStyle = '#e79ab2';
+                ctx.fillRect(0, 0, w, 64);
+                ctx.fillStyle = '#1d2026';
+                ctx.fillRect(0, 64, w, 16);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(42, h - 130, 190, 82);
+                ctx.fillStyle = '#1e293b';
+                for (let bx = 56; bx < 216; bx += 6) {
+                  ctx.fillRect(bx, h - 116, bx % 12 === 0 ? 3 : 1.5, 52);
+                }
+              } else {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(w * 0.28, 36, w * 0.44, h - 72);
+                ctx.fillStyle = '#1e293b';
+                for (let bx = w * 0.32; bx < w * 0.68; bx += 7) {
+                  ctx.fillRect(bx, 54, bx % 14 === 0 ? 3 : 1.5, h - 108);
+                }
+              }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            extraRoomTexturesToDispose.push(tex);
+            return tex;
+          };
+
+          const box30msTopTex = create30msSecondaryPanelTex('top');
+          const box30msBottomTex = create30msSecondaryPanelTex('bottom');
+          const box30msBackTex = create30msSecondaryPanelTex('back');
+
+          const BOX_30MS_H = 0.175;
+          const BOX_30MS_W = 0.139;
+          const BOX_30MS_D = 0.046;
+
+          const make30msMat = (map: THREE.Texture) =>
+            new THREE.MeshPhysicalMaterial({
+              map,
+              color: 0xffffff,
+              roughness: 0.32,
+              metalness: 0.02,
+              clearcoat: 0.46,
+              clearcoatRoughness: 0.18,
+              envMapIntensity: 0.80,
+            });
+
+          const box30msMaterials = [
+            make30msMat(box30msRightTex),  // +X right side
+            make30msMat(box30msLeftTex),   // -X left side
+            make30msMat(box30msTopTex),    // +Y top lid
+            make30msMat(box30msBottomTex), // -Y bottom
+            make30msMat(box30msFrontTex),  // +Z front
+            make30msMat(box30msBackTex),   // -Z back
+          ];
+
+          const box30msGroup = new THREE.Group();
+          const box30msPivot = new THREE.Group();
+          const box30msMain = new THREE.Mesh(
+            new THREE.BoxGeometry(BOX_30MS_W, BOX_30MS_H, BOX_30MS_D),
+            box30msMaterials
+          );
+          box30msMain.castShadow = true;
+          box30msMain.receiveShadow = true;
+          box30msPivot.add(box30msMain);
+
+          const box30msLipMat = new THREE.MeshStandardMaterial({
+            color: 0xe3b8c6,
+            roughness: 0.52,
+            metalness: 0.02,
+          });
+          const box30msTopLip = new THREE.Mesh(
+            new THREE.BoxGeometry(BOX_30MS_W + 0.001, 0.0026, BOX_30MS_D + 0.001),
+            box30msLipMat
+          );
+          box30msTopLip.position.y = BOX_30MS_H / 2 - 0.002;
+          box30msPivot.add(box30msTopLip);
+
+          const box30msFlapSeam = new THREE.Mesh(
+            new THREE.BoxGeometry(BOX_30MS_W - 0.008, 0.0015, 0.0022),
+            box30msLipMat
+          );
+          box30msFlapSeam.position.set(0, BOX_30MS_H / 2 + 0.0005, -BOX_30MS_D / 2 + 0.006);
+          box30msPivot.add(box30msFlapSeam);
+
+          // Lay flat with front artwork (+Z_local) facing straight UP (+Y) and top edge toward rear (-Z)
+          box30msPivot.rotation.x = -Math.PI / 2;
+          box30msPivot.position.y = BOX_30MS_D / 2;
+          box30msGroup.add(box30msPivot);
+
+          const CUBBY_COL4_X = (-1.5 + 3) * (CUBE_INNER_W + INNER_T); // +0.627m (1st from right / rightmost column)
+          box30msGroup.position.set(CUBBY_COL4_X, CUBBY_ROW2_FLOOR_Y, 0.045);
+          box30msGroup.rotation.y = -0.10;
+          cubeShelfGroup.add(box30msGroup);
+        }
+
         coloredRoomGroup.add(cubeShelfGroup);
 
         // 3 Floating Horizontal Wood Shelves (三層橫木片橫架) above the cube shelf at 45cm vertical intervals
@@ -8572,145 +8978,6 @@ export const Room3DScene: React.FC = () => {
               accentCss: '#c084fc',
               eyeGroup: pinkShelfPurpleEye,
             });
-          }
-
-          // Bandai 30MS Option Hair Style Parts Vol.10 Box on Far-Right of 2nd Horizontal Wall Shelf (房間橫架第二層最右邊的盒子)
-          if (tier === 2) {
-            const LEDGE_TOP_Y = WALL_SHELF_T / 2;
-            const load30msTex = (url: string) => {
-              const t = textureLoader.load(url);
-              t.colorSpace = THREE.SRGBColorSpace;
-              t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-              extraRoomTexturesToDispose.push(t);
-              return t;
-            };
-            const box30msFrontTex = load30msTex('/assets/box_30ms_front.webp');
-            const box30msLeftTex = load30msTex('/assets/box_30ms_left.webp');
-            const box30msRightTex = load30msTex('/assets/box_30ms_right.webp');
-
-            const create30msSecondaryPanelTex = (variant: 'top' | 'bottom' | 'back') => {
-              const c = document.createElement('canvas');
-              c.width = variant === 'back' ? 512 : 512;
-              c.height = variant === 'back' ? 640 : 192;
-              const ctx = c.getContext('2d');
-              if (ctx) {
-                const w = c.width;
-                const h = c.height;
-                ctx.fillStyle = '#eceff3';
-                ctx.fillRect(0, 0, w, h);
-
-                // Subtle white-gray hex grid feel
-                ctx.strokeStyle = 'rgba(180, 190, 204, 0.25)';
-                ctx.lineWidth = 1.5;
-                for (let gy = 0; gy < h; gy += 28) {
-                  ctx.beginPath();
-                  ctx.moveTo(0, gy);
-                  ctx.lineTo(w, gy);
-                  ctx.stroke();
-                }
-
-                if (variant === 'top') {
-                  // Pastel pink & charcoal diagonal 30MS header bar on top lid
-                  ctx.fillStyle = '#e79ab2';
-                  ctx.fillRect(0, 0, w, 46);
-                  ctx.fillStyle = '#1d2026';
-                  ctx.fillRect(0, h - 28, w, 28);
-                  ctx.fillStyle = '#ffffff';
-                  ctx.font = 'bold 28px sans-serif';
-                  ctx.textAlign = 'center';
-                  ctx.fillText('30MS OPTION HAIR STYLE PARTS Vol.10', w / 2, h / 2 + 12);
-                } else if (variant === 'back') {
-                  ctx.fillStyle = '#e79ab2';
-                  ctx.fillRect(0, 0, w, 64);
-                  ctx.fillStyle = '#1d2026';
-                  ctx.fillRect(0, 64, w, 16);
-                  ctx.fillStyle = '#ffffff';
-                  ctx.fillRect(42, h - 130, 190, 82);
-                  ctx.fillStyle = '#1e293b';
-                  for (let bx = 56; bx < 216; bx += 6) {
-                    ctx.fillRect(bx, h - 116, bx % 12 === 0 ? 3 : 1.5, 52);
-                  }
-                } else {
-                  ctx.fillStyle = '#ffffff';
-                  ctx.fillRect(w * 0.28, 36, w * 0.44, h - 72);
-                  ctx.fillStyle = '#1e293b';
-                  for (let bx = w * 0.32; bx < w * 0.68; bx += 7) {
-                    ctx.fillRect(bx, 54, bx % 14 === 0 ? 3 : 1.5, h - 108);
-                  }
-                }
-              }
-              const tex = new THREE.CanvasTexture(c);
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-              extraRoomTexturesToDispose.push(tex);
-              return tex;
-            };
-
-            const box30msTopTex = create30msSecondaryPanelTex('top');
-            const box30msBottomTex = create30msSecondaryPanelTex('bottom');
-            const box30msBackTex = create30msSecondaryPanelTex('back');
-
-            const BOX_30MS_H = 0.175;
-            const BOX_30MS_W = 0.139;
-            const BOX_30MS_D = 0.046;
-
-            const make30msMat = (map: THREE.Texture) =>
-              new THREE.MeshPhysicalMaterial({
-                map,
-                color: 0xffffff,
-                roughness: 0.32,
-                metalness: 0.02,
-                clearcoat: 0.46,
-                clearcoatRoughness: 0.18,
-                envMapIntensity: 0.80,
-              });
-
-            const box30msMaterials = [
-              make30msMat(box30msRightTex),  // +X right side
-              make30msMat(box30msLeftTex),   // -X left side
-              make30msMat(box30msTopTex),    // +Y top lid
-              make30msMat(box30msBottomTex), // -Y bottom
-              make30msMat(box30msFrontTex),  // +Z front
-              make30msMat(box30msBackTex),   // -Z back
-            ];
-
-            const box30msGroup = new THREE.Group();
-            const box30msMain = new THREE.Mesh(
-              new THREE.BoxGeometry(BOX_30MS_W, BOX_30MS_H, BOX_30MS_D),
-              box30msMaterials
-            );
-            box30msMain.position.y = BOX_30MS_H / 2;
-            box30msMain.castShadow = true;
-            box30msMain.receiveShadow = true;
-            box30msGroup.add(box30msMain);
-
-            // Subtle retail cardboard top-flap fold lip & hang-tab crease
-            const box30msLipMat = new THREE.MeshStandardMaterial({
-              color: 0xe3b8c6,
-              roughness: 0.52,
-              metalness: 0.02,
-            });
-            const box30msTopLip = new THREE.Mesh(
-              new THREE.BoxGeometry(BOX_30MS_W + 0.001, 0.0026, BOX_30MS_D + 0.001),
-              box30msLipMat
-            );
-            box30msTopLip.position.y = BOX_30MS_H - 0.002;
-            box30msGroup.add(box30msTopLip);
-
-            const box30msFlapSeam = new THREE.Mesh(
-              new THREE.BoxGeometry(BOX_30MS_W - 0.008, 0.0015, 0.0022),
-              box30msLipMat
-            );
-            box30msFlapSeam.position.set(0, BOX_30MS_H + 0.0005, -BOX_30MS_D / 2 + 0.006);
-            box30msGroup.add(box30msFlapSeam);
-
-            box30msGroup.position.set(
-              WALL_SHELF_W / 2 - BOX_30MS_W / 2 - 0.045,
-              LEDGE_TOP_Y,
-              0.025
-            );
-            box30msGroup.rotation.y = -0.14;
-            ledgeGroup.add(box30msGroup);
           }
 
           // Minimalist Blue-Grey Baby Bunny Plushie Wearing a Plain T-Shirt & Sleeping Eye Mask on Far-Right of Topmost Shelf
@@ -9465,6 +9732,117 @@ export const Room3DScene: React.FC = () => {
         });
 
         coloredRoomGroup.add(curtainGroup);
+
+        // "自宅警備員" Calligraphy Hanging Scroll mounted on the Right Wall to the Right of the Curtain (窗簾右邊牆面的「自宅警備員」立體掛軸)
+        const hgScrollTex = textureLoader.load('/assets/dorm_home_guard_scroll.webp');
+        hgScrollTex.colorSpace = THREE.SRGBColorSpace;
+        hgScrollTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        extraRoomTexturesToDispose.push(hgScrollTex);
+
+        const homeGuardScrollGroup = new THREE.Group();
+        const HG_SCROLL_W = 0.68;
+        const HG_SCROLL_H = 1.525; // Exact 512 : 1148 ratio matching dorm_home_guard_scroll.webp
+
+        const hgClothGeo = new THREE.PlaneGeometry(HG_SCROLL_W, HG_SCROLL_H, 12, 24);
+        const hgPos = hgClothGeo.attributes.position;
+        for (let i = 0; i < hgPos.count; i++) {
+          const sx = hgPos.getX(i);
+          const sy = hgPos.getY(i);
+          const ny = (sy + HG_SCROLL_H / 2) / HG_SCROLL_H;
+          const nx = sx / (HG_SCROLL_W / 2);
+          const drapeZ =
+            Math.sin(ny * Math.PI) * 0.0052 +
+            Math.cos(nx * Math.PI) * 0.0028 * Math.sin(ny * Math.PI);
+          hgPos.setY(i, sy - HG_SCROLL_H / 2);
+          hgPos.setZ(i, 0.011 + drapeZ);
+        }
+        hgClothGeo.computeVertexNormals();
+
+        const hgFrontMesh = new THREE.Mesh(
+          hgClothGeo,
+          new THREE.MeshPhysicalMaterial({
+            map: hgScrollTex,
+            color: 0xffffff,
+            roughness: 0.80,
+            metalness: 0.01,
+            sheen: 0.25,
+            sheenRoughness: 0.78,
+            sheenColor: new THREE.Color(0xf8fafc),
+            envMapIntensity: 0.36,
+          })
+        );
+        hgFrontMesh.castShadow = true;
+        hgFrontMesh.receiveShadow = true;
+        homeGuardScrollGroup.add(hgFrontMesh);
+
+        const hgBackMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(HG_SCROLL_W, HG_SCROLL_H),
+          new THREE.MeshStandardMaterial({
+            color: 0xe6e2d8,
+            roughness: 0.90,
+            side: THREE.FrontSide,
+          })
+        );
+        hgBackMesh.position.set(0, -HG_SCROLL_H / 2, 0.0095);
+        hgBackMesh.rotation.y = Math.PI;
+        homeGuardScrollGroup.add(hgBackMesh);
+
+        // Matte black wooden scroll rods + turned end-cap finials matching reference photo
+        const hgRodMat = new THREE.MeshStandardMaterial({
+          color: 0x1a1c20,
+          roughness: 0.42,
+          metalness: 0.14,
+          envMapIntensity: 0.65,
+        });
+        const hgRodGeo = new THREE.CylinderGeometry(0.0105, 0.0105, HG_SCROLL_W + 0.044, 16);
+        hgRodGeo.rotateZ(Math.PI / 2);
+
+        const hgTopRod = new THREE.Mesh(hgRodGeo, hgRodMat);
+        hgTopRod.position.set(0, 0.005, 0.012);
+        hgTopRod.castShadow = true;
+        homeGuardScrollGroup.add(hgTopRod);
+
+        const hgBotRod = new THREE.Mesh(hgRodGeo, hgRodMat);
+        hgBotRod.position.set(0, -HG_SCROLL_H - 0.005, 0.012);
+        hgBotRod.castShadow = true;
+        homeGuardScrollGroup.add(hgBotRod);
+
+        // Turned black end-caps at left & right tips of top & bottom rods
+        const hgCapGeo = new THREE.CylinderGeometry(0.0132, 0.0132, 0.016, 14);
+        hgCapGeo.rotateZ(Math.PI / 2);
+        [0.005, -HG_SCROLL_H - 0.005].forEach((ry) => {
+          [-1, 1].forEach((side) => {
+            const cap = new THREE.Mesh(hgCapGeo, hgRodMat);
+            cap.position.set(side * (HG_SCROLL_W / 2 + 0.029), ry, 0.012);
+            cap.castShadow = true;
+            homeGuardScrollGroup.add(cap);
+          });
+        });
+
+        // Top center hanging eyelet ring + wall nail pin
+        const hgHangRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.011, 0.0024, 8, 16),
+          hgRodMat
+        );
+        hgHangRing.position.set(0, 0.018, 0.010);
+        homeGuardScrollGroup.add(hgHangRing);
+
+        const hgWallPin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0032, 0.0032, 0.016, 10),
+          new THREE.MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.32, metalness: 0.8 })
+        );
+        hgWallPin.rotation.x = Math.PI / 2;
+        hgWallPin.position.set(0, 0.026, 0.006);
+        homeGuardScrollGroup.add(hgWallPin);
+
+        // Mounted on Right Wall (X = 2.0) immediately to the right (+Z) of the curtain
+        homeGuardScrollGroup.position.set(2.0 - 0.006, 2.42, -1.18);
+        homeGuardScrollGroup.rotation.y = -Math.PI / 2;
+        coloredRoomGroup.add(homeGuardScrollGroup);
+
+        const hgScrollSpot = new THREE.PointLight(0xfff1e2, 0.26, 3.2, 1.2);
+        hgScrollSpot.position.set(1.36, 1.95, -1.18);
+        coloredRoomGroup.add(hgScrollSpot);
 
         // Recessed Light-Blue Built-in Wall Bookcase on the Left Wall in front of Capsule Pods (門的左側、膠囊艙靠著的牆壁前面空區)
         const BK_W = PINK_BK_Z_MAX - PINK_BK_Z_MIN; // 1.60m wide opening (Z ∈ [-2.20, -0.60])
@@ -10677,9 +11055,302 @@ export const Room3DScene: React.FC = () => {
 
         secretRoomGroup.add(secSofaGroup);
 
-        // Realistic Brown Glass Eyeball resting in back-left corner of Secret Room (阿璃的宿舍 密室區角落：棕色眼睛)
+        // Two-Tone Fireproof Combination Lockbox in Back-Left Corner of Secret Room (密室區角落：雙色密碼收納箱)
+        const secretLockboxGroup = new THREE.Group();
+        const BOX_W = 0.44;
+        const BOX_D = 0.30;
+        const BOX_CORNER_R = 0.036;
+        const BOX_H = 0.290;
+
+        const makeBoxRoundedShape = (w: number, d: number, r: number) => {
+          const hw = w / 2;
+          const hd = d / 2;
+          const rr = Math.min(r, hw * 0.48, hd * 0.48);
+          const s = new THREE.Shape();
+          s.moveTo(-hw + rr, -hd);
+          s.lineTo(hw - rr, -hd);
+          s.quadraticCurveTo(hw, -hd, hw, -hd + rr);
+          s.lineTo(hw, hd - rr);
+          s.quadraticCurveTo(hw, hd, hw - rr, hd);
+          s.lineTo(-hw + rr, hd);
+          s.quadraticCurveTo(-hw, hd, -hw, hd - rr);
+          s.lineTo(-hw, -hd + rr);
+          s.quadraticCurveTo(-hw, -hd, -hw + rr, -hd);
+          s.closePath();
+          return s;
+        };
+
+        const boxCreamMat = new THREE.MeshStandardMaterial({
+          color: 0xebe9de,
+          roughness: 0.48,
+          metalness: 0.02,
+          envMapIntensity: 0.56,
+        });
+        const boxLidMat = new THREE.MeshPhysicalMaterial({
+          color: 0x24262e,
+          roughness: 0.24,
+          metalness: 0.06,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.20,
+          envMapIntensity: 1.05,
+        });
+        const boxHandleMat = new THREE.MeshStandardMaterial({
+          color: 0xe4e6ea,
+          roughness: 0.38,
+          metalness: 0.04,
+          envMapIntensity: 0.65,
+        });
+        const boxLockPanelMat = new THREE.MeshStandardMaterial({
+          color: 0x1c1e26,
+          roughness: 0.38,
+          metalness: 0.14,
+          envMapIntensity: 0.72,
+        });
+        const boxButtonMat = new THREE.MeshStandardMaterial({
+          color: 0x3b3949,
+          roughness: 0.32,
+          metalness: 0.22,
+          envMapIntensity: 0.78,
+        });
+
+        // Procedural crisp white-on-slate rotary dial numbers texture for the 4 combination wheels
+        const dialCanvas = document.createElement('canvas');
+        dialCanvas.width = 256;
+        dialCanvas.height = 64;
+        const dialCtx = dialCanvas.getContext('2d');
+        if (dialCtx) {
+          dialCtx.fillStyle = '#242730';
+          dialCtx.fillRect(0, 0, 256, 64);
+          dialCtx.fillStyle = '#d1d5db';
+          dialCtx.fillRect(0, 0, 256, 7);
+          dialCtx.fillRect(0, 57, 256, 7);
+          dialCtx.fillStyle = '#f8fafc';
+          dialCtx.font = 'bold 20px monospace';
+          dialCtx.textAlign = 'center';
+          dialCtx.textBaseline = 'middle';
+          for (let d = 0; d < 10; d++) {
+            const dx = (d + 0.5) * (256 / 10);
+            dialCtx.fillText(String(d), dx, 33);
+          }
+        }
+        const dialTex = new THREE.CanvasTexture(dialCanvas);
+        dialTex.colorSpace = THREE.SRGBColorSpace;
+        dialTex.wrapS = THREE.RepeatWrapping;
+        dialTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        extraRoomTexturesToDispose.push(dialTex);
+        const dialWheelMat = new THREE.MeshStandardMaterial({
+          map: dialTex,
+          roughness: 0.34,
+          metalness: 0.38,
+          envMapIntensity: 0.90,
+        });
+
+        // 1. Lower Cream Rounded Body Core + Twin Upper Rim Collars
+        const lowerBodyCoreGeo = new THREE.ExtrudeGeometry(
+          makeBoxRoundedShape(BOX_W - 0.005, BOX_D - 0.005, BOX_CORNER_R - 0.002),
+          {
+            depth: 0.193,
+            bevelEnabled: true,
+            bevelThickness: 0.006,
+            bevelSize: 0.003,
+            bevelSegments: 3,
+            curveSegments: 10,
+          }
+        );
+        const lowerBodyCore = new THREE.Mesh(lowerBodyCoreGeo, boxCreamMat);
+        lowerBodyCore.rotation.x = -Math.PI / 2;
+        lowerBodyCore.position.y = 0.006;
+        lowerBodyCore.castShadow = true;
+        lowerBodyCore.receiveShadow = true;
+        secretLockboxGroup.add(lowerBodyCore);
+
+        [0.193, 0.200].forEach((rimY) => {
+          const rimGeo = new THREE.ExtrudeGeometry(
+            makeBoxRoundedShape(BOX_W + 0.002, BOX_D + 0.002, BOX_CORNER_R),
+            {
+              depth: 0.004,
+              bevelEnabled: true,
+              bevelThickness: 0.001,
+              bevelSize: 0.0016,
+              bevelSegments: 2,
+              curveSegments: 10,
+            }
+          );
+          const rimMesh = new THREE.Mesh(rimGeo, boxCreamMat);
+          rimMesh.rotation.x = -Math.PI / 2;
+          rimMesh.position.y = rimY;
+          rimMesh.castShadow = true;
+          rimMesh.receiveShadow = true;
+          secretLockboxGroup.add(rimMesh);
+        });
+
+        // Vertical Fluted Slat Ribs around Front, Back, and Sides
+        const ribGeoFB = new THREE.BoxGeometry(0.0296, 0.180, 0.0045);
+        for (let i = -5; i <= 5; i++) {
+          const rx = i * 0.0331;
+          const frontRib = new THREE.Mesh(ribGeoFB, boxCreamMat);
+          frontRib.position.set(rx, 0.097, BOX_D / 2 - 0.0005);
+          frontRib.castShadow = true;
+          frontRib.receiveShadow = true;
+          secretLockboxGroup.add(frontRib);
+
+          const backRib = new THREE.Mesh(ribGeoFB, boxCreamMat);
+          backRib.position.set(rx, 0.097, -BOX_D / 2 + 0.0005);
+          backRib.castShadow = true;
+          backRib.receiveShadow = true;
+          secretLockboxGroup.add(backRib);
+        }
+
+        const ribGeoSide = new THREE.BoxGeometry(0.0045, 0.180, 0.0285);
+        for (let i = -3; i <= 3; i++) {
+          const rz = i * 0.0320;
+          const leftRib = new THREE.Mesh(ribGeoSide, boxCreamMat);
+          leftRib.position.set(-BOX_W / 2 + 0.0005, 0.097, rz);
+          leftRib.castShadow = true;
+          leftRib.receiveShadow = true;
+          secretLockboxGroup.add(leftRib);
+
+          const rightRib = new THREE.Mesh(ribGeoSide, boxCreamMat);
+          rightRib.position.set(BOX_W / 2 - 0.0005, 0.097, rz);
+          rightRib.castShadow = true;
+          rightRib.receiveShadow = true;
+          secretLockboxGroup.add(rightRib);
+        }
+
+        // 2. Front Recessed 4-Digit Combination Lock Panel & Round Button
+        const lockBezel = new THREE.Mesh(
+          new THREE.BoxGeometry(0.118, 0.036, 0.007),
+          boxCreamMat
+        );
+        lockBezel.position.set(0, 0.175, BOX_D / 2 + 0.0012);
+        lockBezel.castShadow = true;
+        secretLockboxGroup.add(lockBezel);
+
+        const lockFacePlate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.110, 0.030, 0.007),
+          boxLockPanelMat
+        );
+        lockFacePlate.position.set(0, 0.175, BOX_D / 2 + 0.0026);
+        lockFacePlate.castShadow = true;
+        secretLockboxGroup.add(lockFacePlate);
+
+        [-0.018, -0.006, 0.006, 0.018].forEach((dx, idx) => {
+          const wheel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0046, 0.0046, 0.0068, 16),
+            dialWheelMat
+          );
+          wheel.rotation.z = Math.PI / 2;
+          wheel.rotation.x = idx * 0.85 + 0.3;
+          wheel.position.set(dx, 0.178, BOX_D / 2 + 0.0052);
+          secretLockboxGroup.add(wheel);
+
+          const latchSlot = new THREE.Mesh(
+            new THREE.BoxGeometry(0.0052, 0.0026, 0.002),
+            boxHandleMat
+          );
+          latchSlot.position.set(dx, 0.168, BOX_D / 2 + 0.0056);
+          secretLockboxGroup.add(latchSlot);
+        });
+
+        const roundLockButton = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0112, 0.0116, 0.005, 24),
+          boxButtonMat
+        );
+        roundLockButton.rotation.x = Math.PI / 2;
+        roundLockButton.position.set(0, 0.134, BOX_D / 2 + 0.0028);
+        roundLockButton.castShadow = true;
+        secretLockboxGroup.add(roundLockButton);
+
+        // 3. Molded Charcoal Black Lid + Recessed Light-Gray Carry Handle
+        const lidSkirtGeo = new THREE.ExtrudeGeometry(
+          makeBoxRoundedShape(BOX_W + 0.008, BOX_D + 0.008, BOX_CORNER_R + 0.004),
+          {
+            depth: 0.018,
+            bevelEnabled: true,
+            bevelThickness: 0.002,
+            bevelSize: 0.003,
+            bevelSegments: 2,
+            curveSegments: 10,
+          }
+        );
+        const lidSkirt = new THREE.Mesh(lidSkirtGeo, boxLidMat);
+        lidSkirt.rotation.x = -Math.PI / 2;
+        lidSkirt.position.y = 0.204;
+        lidSkirt.castShadow = true;
+        lidSkirt.receiveShadow = true;
+        secretLockboxGroup.add(lidSkirt);
+
+        const lidCrownGeo = new THREE.ExtrudeGeometry(
+          makeBoxRoundedShape(BOX_W - 0.028, BOX_D - 0.028, BOX_CORNER_R - 0.008),
+          {
+            depth: 0.016,
+            bevelEnabled: true,
+            bevelThickness: 0.026,
+            bevelSize: 0.019,
+            bevelSegments: 5,
+            curveSegments: 10,
+          }
+        );
+        const lidCrown = new THREE.Mesh(lidCrownGeo, boxLidMat);
+        lidCrown.rotation.x = -Math.PI / 2;
+        lidCrown.position.y = 0.248; // bottom at 0.222, flat top plateau at 0.290 (BOX_H)
+        lidCrown.castShadow = true;
+        lidCrown.receiveShadow = true;
+        secretLockboxGroup.add(lidCrown);
+
+        // Lid slope subtle matching vertical grooves along front edge
+        for (let i = -4; i <= 4; i++) {
+          const lidRib = new THREE.Mesh(
+            new THREE.BoxGeometry(0.024, 0.016, 0.004),
+            boxLidMat
+          );
+          lidRib.position.set(i * 0.036, 0.242, BOX_D / 2 + 0.002);
+          lidRib.rotation.x = -0.32;
+          secretLockboxGroup.add(lidRib);
+        }
+
+        // Recessed rear-center pocket & U-shaped light-gray carry handle (tucked behind eyeball resting zone)
+        const handleRecessTray = new THREE.Mesh(
+          new THREE.BoxGeometry(0.168, 0.004, 0.042),
+          boxLockPanelMat
+        );
+        handleRecessTray.position.set(0, BOX_H - 0.001, -0.078);
+        secretLockboxGroup.add(handleRecessTray);
+
+        const handleBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.134, 0.010, 0.012),
+          boxHandleMat
+        );
+        handleBar.position.set(0, BOX_H - 0.002, -0.072);
+        handleBar.castShadow = true;
+        secretLockboxGroup.add(handleBar);
+
+        [-0.061, 0.061].forEach((hx) => {
+          const handleLeg = new THREE.Mesh(
+            new THREE.BoxGeometry(0.012, 0.010, 0.022),
+            boxHandleMat
+          );
+          handleLeg.position.set(hx, BOX_H - 0.002, -0.082);
+          handleLeg.castShadow = true;
+          secretLockboxGroup.add(handleLeg);
+        });
+
+        // Subtle front lid textured recess frame accent
+        const lidFrontPad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.002, 0.070),
+          boxLockPanelMat
+        );
+        lidFrontPad.position.set(0, BOX_H - 0.0005, 0.068);
+        lidFrontPad.receiveShadow = true;
+        secretLockboxGroup.add(lidFrontPad);
+
+        secretLockboxGroup.position.set(SEC_MIN_X + 0.42, 0, SEC_D / 2 - 0.42);
+        secretLockboxGroup.rotation.y = Math.PI * 0.74;
+        secretRoomGroup.add(secretLockboxGroup);
+
+        // Realistic Brown Glass Eyeball resting cleanly on top of the Combination Lockbox (阿璃的宿舍 密室區角落：密碼箱上的棕色眼睛監視器)
         const secretCornerBrownEye = createGlassEyeball('brown', 0.082);
-        secretCornerBrownEye.position.set(SEC_MIN_X + 0.42, 0, SEC_D / 2 - 0.42);
+        secretCornerBrownEye.position.set(SEC_MIN_X + 0.42, BOX_H, SEC_D / 2 - 0.42);
         secretCornerBrownEye.rotation.y = Math.PI * 0.74;
         secretRoomGroup.add(secretCornerBrownEye);
         registeredEyeballs.push({
@@ -10694,28 +11365,30 @@ export const Room3DScene: React.FC = () => {
 
         coloredRoomGroup.add(secretRoomGroup);
 
-        // White Gaming Chair (Rounded & Plush) with 6 Caster Wheels + Light-Blue Neck & Lumbar Pillows beside the Desk
+        // White & Sky-Blue Racing Gaming Chair modeled after reference photo:
+        // 5-Spoke Star Base, White-Ring Black Casters, Black Telescopic Gas Lift + Levers, Retractable Under-Seat Footrest,
+        // Curved White Linkage Loop Armrests, Winged Racing Backrest with Quilted Sky-Blue Center Panel, Lumbar & Butterfly Neck Pillows
         const gamingChairGroup = new THREE.Group();
         gamingChairGroup.position.set(1.32, 0, -2.28);
         gamingChairGroup.rotation.y = -2.28; // Angled beside/toward the desk while showcasing seat & pillows to the room
 
         const chairLeatherWhiteMat = new THREE.MeshStandardMaterial({
           color: 0xf9fafb,
-          roughness: 0.48,
+          roughness: 0.44,
           metalness: 0.02,
-          envMapIntensity: 0.60,
+          envMapIntensity: 0.65,
         });
         const chairBolsterWhiteMat = new THREE.MeshStandardMaterial({
-          color: 0xf1f5f9,
-          roughness: 0.50,
+          color: 0xf3f6fa,
+          roughness: 0.46,
           metalness: 0.02,
-          envMapIntensity: 0.58,
+          envMapIntensity: 0.62,
         });
         const chairTrimGrayMat = new THREE.MeshStandardMaterial({
           color: 0xdbe2ea,
-          roughness: 0.54,
-          metalness: 0.05,
-          envMapIntensity: 0.58,
+          roughness: 0.50,
+          metalness: 0.06,
+          envMapIntensity: 0.60,
         });
         const chairChromeMat = new THREE.MeshStandardMaterial({
           color: 0xe2e8f0,
@@ -10724,29 +11397,29 @@ export const Room3DScene: React.FC = () => {
           envMapIntensity: 1.40,
         });
         const chairMechanismMat = new THREE.MeshStandardMaterial({
-          color: 0x374151,
-          roughness: 0.46,
-          metalness: 0.52,
-          envMapIntensity: 0.85,
+          color: 0x1e2229,
+          roughness: 0.52,
+          metalness: 0.35,
+          envMapIntensity: 0.72,
         });
         const chairWheelTireMat = new THREE.MeshStandardMaterial({
-          color: 0x26292e,
+          color: 0x1c1f24,
           roughness: 0.78,
-          metalness: 0.06,
-          envMapIntensity: 0.42,
+          metalness: 0.05,
+          envMapIntensity: 0.38,
         });
         const chairPillowBlueMat = new THREE.MeshPhysicalMaterial({
           color: 0x9ecae8,
-          roughness: 0.88,
+          roughness: 0.78,
           metalness: 0.0,
-          sheen: 0.72,
-          sheenRoughness: 0.72,
+          sheen: 0.65,
+          sheenRoughness: 0.70,
           sheenColor: new THREE.Color(0xdcf0fc),
-          envMapIntensity: 0.38,
+          envMapIntensity: 0.44,
         });
         const chairStrapMat = new THREE.MeshStandardMaterial({
-          color: 0xcbd5e1,
-          roughness: 0.80,
+          color: 0xf1f5f9,
+          roughness: 0.76,
           envMapIntensity: 0.40,
         });
 
@@ -10768,54 +11441,54 @@ export const Room3DScene: React.FC = () => {
           return shape;
         };
 
-        // 1. Smooth Six-Spoke Star Wheelbase + 6 Rounded Swivel Caster Wheels (圓潤六爪星形底座＋六個滾輪)
+        // 1. White 5-Spoke Star Wheelbase + 5 Dual-Wheel Black Casters with White Hub Accent Rings
         const baseHub = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.052, 0.062, 0.052, 24),
+          new THREE.CylinderGeometry(0.050, 0.060, 0.050, 24),
           chairLeatherWhiteMat
         );
-        baseHub.position.y = 0.130;
+        baseHub.position.y = 0.132;
         baseHub.castShadow = true;
         gamingChairGroup.add(baseHub);
 
         const baseHubDome = new THREE.Mesh(
-          new THREE.SphereGeometry(0.052, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.SphereGeometry(0.050, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
           chairLeatherWhiteMat
         );
-        baseHubDome.scale.set(1, 0.45, 1);
-        baseHubDome.position.y = 0.156;
+        baseHubDome.scale.set(1, 0.42, 1);
+        baseHubDome.position.y = 0.157;
         gamingChairGroup.add(baseHubDome);
 
         const WHEEL_RADIUS = 0.028;
-        const LEG_RADIUS = 0.30;
-        for (let i = 0; i < 6; i++) {
-          const theta = (i * Math.PI * 2) / 6;
+        const LEG_RADIUS = 0.305;
+        for (let i = 0; i < 5; i++) {
+          const theta = (i * Math.PI * 2) / 5 + 0.32;
           const spokePivot = new THREE.Group();
           spokePivot.rotation.y = theta;
 
-          // Smooth rounded capsule star leg sweeping down from center hub to wheel socket
+          // Smooth curved white star leg sweeping down from center hub to wheel socket
           const legMesh = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.017, LEG_RADIUS - 0.06, 8, 16),
+            new THREE.CapsuleGeometry(0.017, LEG_RADIUS - 0.055, 8, 16),
             chairLeatherWhiteMat
           );
-          legMesh.position.set(0, 0.102, LEG_RADIUS * 0.50);
+          legMesh.position.set(0, 0.104, LEG_RADIUS * 0.50);
           legMesh.rotation.x = Math.PI / 2 + 0.19;
-          legMesh.scale.set(1.15, 1.0, 0.85);
+          legMesh.scale.set(1.22, 1.0, 0.74);
           legMesh.castShadow = true;
           legMesh.receiveShadow = true;
           spokePivot.add(legMesh);
 
           // Caster socket stem
           const stem = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.011, 0.013, 0.040, 14),
-            chairChromeMat
+            new THREE.CylinderGeometry(0.011, 0.012, 0.038, 14),
+            chairMechanismMat
           );
           stem.position.set(0, 0.058, LEG_RADIUS - 0.008);
           spokePivot.add(stem);
 
-          // Rounded hooded caster dome + twin rolling discs resting flush on Y = 0
+          // Black hooded caster housing + twin black rolling discs with crisp white outer ring
           const casterHood = new THREE.Mesh(
-            new THREE.SphereGeometry(0.026, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
-            chairLeatherWhiteMat
+            new THREE.SphereGeometry(0.026, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+            chairMechanismMat
           );
           casterHood.scale.set(0.88, 0.85, 1.12);
           casterHood.position.set(0, WHEEL_RADIUS + 0.008, LEG_RADIUS - 0.008);
@@ -10831,112 +11504,210 @@ export const Room3DScene: React.FC = () => {
             wheelDisc.castShadow = true;
             spokePivot.add(wheelDisc);
 
-            const hubCap = new THREE.Mesh(
-              new THREE.SphereGeometry(0.014, 14, 10),
-              chairTrimGrayMat
+            // Crisp white circular rim visible on outer caster face matching photo
+            const whiteRimRing = new THREE.Mesh(
+              new THREE.TorusGeometry(WHEEL_RADIUS * 0.56, 0.0032, 8, 18),
+              chairLeatherWhiteMat
             );
-            hubCap.scale.set(0.45, 1, 1);
-            hubCap.position.set(wx + (wx > 0 ? 0.004 : -0.004), WHEEL_RADIUS, LEG_RADIUS - 0.008);
-            spokePivot.add(hubCap);
+            whiteRimRing.rotation.y = Math.PI / 2;
+            whiteRimRing.position.set(wx + (wx > 0 ? 0.0062 : -0.0062), WHEEL_RADIUS, LEG_RADIUS - 0.008);
+            spokePivot.add(whiteRimRing);
           });
 
           gamingChairGroup.add(spokePivot);
         }
 
-        // Pneumatic gas-lift cylinder + telescopic shroud + rounded under-seat housing
-        const gasRod = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.024, 0.026, 0.22, 18),
-          chairChromeMat
-        );
-        gasRod.position.y = 0.25;
-        gasRod.castShadow = true;
-        gamingChairGroup.add(gasRod);
-
-        const gasSleeve = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.034, 0.040, 0.12, 18),
-          chairBolsterWhiteMat
-        );
-        gasSleeve.position.y = 0.205;
-        gamingChairGroup.add(gasSleeve);
-
-        const mechPlate = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.115, 0.105, 0.040, 20),
+        // Black Telescopic Gas-Lift Shroud + Under-Seat Mechanism + Tilt/Height Adjustment Levers
+        const gasLowerCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.037, 0.11, 18),
           chairMechanismMat
         );
-        mechPlate.scale.set(1.0, 1.0, 1.12);
-        mechPlate.position.set(0, 0.374, -0.01);
+        gasLowerCollar.position.y = 0.205;
+        gasLowerCollar.castShadow = true;
+        gamingChairGroup.add(gasLowerCollar);
+
+        const gasMidCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.028, 0.031, 0.11, 18),
+          chairMechanismMat
+        );
+        gasMidCollar.position.y = 0.275;
+        gasMidCollar.castShadow = true;
+        gamingChairGroup.add(gasMidCollar);
+
+        const gasUpperCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.027, 0.08, 18),
+          chairMechanismMat
+        );
+        gasUpperCollar.position.y = 0.335;
+        gamingChairGroup.add(gasUpperCollar);
+
+        const mechPlate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.036, 0.25),
+          chairMechanismMat
+        );
+        mechPlate.position.set(0, 0.376, -0.015);
         mechPlate.castShadow = true;
         gamingChairGroup.add(mechPlate);
 
-        // 2. Plush Rounded White Seat Cushion + Soft Capsule Side Bolsters
-        const seatShape = makeRoundedShape(0.35, 0.44, 0.11);
-        const seatGeo = new THREE.ExtrudeGeometry(seatShape, {
-          depth: 0.044,
+        // Twin under-seat height & recline paddle levers visible underneath seat
+        [-1, 1].forEach((side) => {
+          const leverRod = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0055, 0.0055, 0.13, 10),
+            chairMechanismMat
+          );
+          leverRod.rotation.z = Math.PI / 2;
+          leverRod.position.set(side * 0.155, 0.368, side > 0 ? -0.04 : 0.02);
+          gamingChairGroup.add(leverRod);
+
+          const leverPaddle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.044, 0.010, 0.028),
+            chairMechanismMat
+          );
+          leverPaddle.position.set(side * 0.215, 0.365, side > 0 ? -0.04 : 0.02);
+          leverPaddle.rotation.y = side * 0.18;
+          gamingChairGroup.add(leverPaddle);
+        });
+
+        // Retractable Fold-Out Footrest Cushion tucked neatly beneath front edge of seat (坐墊下方收納之腳踏墊)
+        [-0.105, 0.105].forEach((rx) => {
+          const slideBar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0085, 0.0085, 0.24, 12),
+            chairChromeMat
+          );
+          slideBar.rotation.x = Math.PI / 2;
+          slideBar.position.set(rx, 0.390, 0.10);
+          gamingChairGroup.add(slideBar);
+        });
+        const footrestGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.32, 0.145, 0.035), {
+          depth: 0.026,
           bevelEnabled: true,
-          bevelThickness: 0.032,
-          bevelSize: 0.036,
+          bevelThickness: 0.012,
+          bevelSize: 0.014,
+          bevelSegments: 4,
+          curveSegments: 16,
+        });
+        const footrestPad = new THREE.Mesh(footrestGeo, chairLeatherWhiteMat);
+        footrestPad.rotation.x = Math.PI / 2;
+        footrestPad.position.set(0, 0.404, 0.188);
+        footrestPad.castShadow = true;
+        footrestPad.receiveShadow = true;
+        gamingChairGroup.add(footrestPad);
+
+        // 2. Plush Contoured White Seat Cushion + Full-Length Sky-Blue Center Panel & Angled Thigh Bolsters
+        const seatShape = makeRoundedShape(0.38, 0.45, 0.095);
+        const seatGeo = new THREE.ExtrudeGeometry(seatShape, {
+          depth: 0.046,
+          bevelEnabled: true,
+          bevelThickness: 0.028,
+          bevelSize: 0.032,
           bevelSegments: 6,
           curveSegments: 20,
         });
         const seatCushion = new THREE.Mesh(seatGeo, chairLeatherWhiteMat);
         seatCushion.rotation.x = Math.PI / 2;
-        seatCushion.position.set(0, 0.458, 0.02);
+        seatCushion.position.set(0, 0.460, 0.022);
         seatCushion.castShadow = true;
         seatCushion.receiveShadow = true;
         gamingChairGroup.add(seatCushion);
 
-        // Light-Blue Center Color Block extending from backrest crease onto rear half of seat cushion (椅面一半處)
-        const seatPatchShape = makeRoundedShape(0.21, 0.235, 0.014);
+        // Light-Blue Center Seat Insert running from backrest crease forward near front lip
+        const seatPatchShape = makeRoundedShape(0.215, 0.34, 0.020);
         const seatPatchGeo = new THREE.ExtrudeGeometry(seatPatchShape, {
-          depth: 0.005,
+          depth: 0.006,
           bevelEnabled: true,
-          bevelThickness: 0.002,
+          bevelThickness: 0.0025,
           bevelSize: 0.003,
           bevelSegments: 3,
           curveSegments: 12,
         });
         const seatPatchMesh = new THREE.Mesh(seatPatchGeo, chairPillowBlueMat);
         seatPatchMesh.rotation.x = Math.PI / 2;
-        seatPatchMesh.position.set(0, 0.493, -0.0925);
+        seatPatchMesh.position.set(0, 0.491, -0.022);
         seatPatchMesh.receiveShadow = true;
         gamingChairGroup.add(seatPatchMesh);
 
+        // Subtle quilted stitch seam across middle of blue seat insert
+        const seatSeamBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.210, 0.003, 0.004),
+          chairTrimGrayMat
+        );
+        seatSeamBar.position.set(0, 0.490, -0.015);
+        gamingChairGroup.add(seatSeamBar);
+
         [-1, 1].forEach((side) => {
-          // Plush rounded capsule bolsters framing left & right edges of seat
+          // Contoured upward-angled bucket seat side thigh bolsters
           const seatBolster = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.052, 0.34, 10, 18),
+            new THREE.CapsuleGeometry(0.048, 0.35, 10, 18),
             chairBolsterWhiteMat
           );
-          seatBolster.rotation.x = Math.PI / 2;
-          seatBolster.rotation.y = side * 0.05;
-          seatBolster.scale.set(1.05, 1.0, 0.92);
-          seatBolster.position.set(side * 0.212, 0.455, 0.018);
+          seatBolster.rotation.x = Math.PI / 2 - 0.05;
+          seatBolster.rotation.y = side * 0.08;
+          seatBolster.scale.set(1.05, 1.0, 1.05);
+          seatBolster.position.set(side * 0.215, 0.478, 0.018);
           seatBolster.castShadow = true;
           seatBolster.receiveShadow = true;
           gamingChairGroup.add(seatBolster);
 
-          // 3. Smooth Cylindrical Support + Rounded Pill-Shaped Armrests
-          const armStem = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.015, 0.018, 0.20, 16),
-            chairChromeMat
-          );
-          armStem.position.set(side * 0.268, 0.51, -0.01);
-          armStem.castShadow = true;
-          gamingChairGroup.add(armStem);
+          // 3. Sculpted White Curved Linkage Loop Armrests (參照實物：從座墊側面弧形延伸至椅背的連動式扶手)
+          const armFrameShape = new THREE.Shape();
+          armFrameShape.moveTo(0.055, 0.440);
+          armFrameShape.bezierCurveTo(0.145, 0.460, 0.195, 0.540, 0.185, 0.605);
+          armFrameShape.quadraticCurveTo(0.180, 0.628, 0.145, 0.628);
+          armFrameShape.lineTo(-0.075, 0.618);
+          armFrameShape.bezierCurveTo(-0.140, 0.615, -0.195, 0.625, -0.232, 0.652);
+          armFrameShape.lineTo(-0.238, 0.615);
+          armFrameShape.bezierCurveTo(-0.190, 0.585, -0.135, 0.580, -0.070, 0.582);
+          armFrameShape.lineTo(0.125, 0.590);
+          armFrameShape.bezierCurveTo(0.148, 0.588, 0.152, 0.555, 0.120, 0.515);
+          armFrameShape.bezierCurveTo(0.095, 0.482, 0.055, 0.468, 0.020, 0.455);
+          armFrameShape.closePath();
 
+          const armFrameGeo = new THREE.ExtrudeGeometry(armFrameShape, {
+            depth: 0.026,
+            bevelEnabled: true,
+            bevelThickness: 0.008,
+            bevelSize: 0.006,
+            bevelSegments: 4,
+            curveSegments: 18,
+          });
+          // Map shape (X->Z, Y->Y) into chair coordinates (extruded along X)
+          armFrameGeo.rotateY(Math.PI / 2);
+          armFrameGeo.translate(-0.013, 0, 0);
+
+          const armLoopMesh = new THREE.Mesh(armFrameGeo, chairLeatherWhiteMat);
+          armLoopMesh.position.set(side * 0.258, 0, 0);
+          armLoopMesh.castShadow = true;
+          armLoopMesh.receiveShadow = true;
+          gamingChairGroup.add(armLoopMesh);
+
+          // Padded white-leather upper forearm cushion resting along the curved top rail
           const armPad = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.025, 0.195, 10, 18),
+            new THREE.CapsuleGeometry(0.026, 0.215, 10, 18),
             chairBolsterWhiteMat
           );
-          armPad.rotation.x = Math.PI / 2;
-          armPad.scale.set(1.42, 1.0, 0.62);
-          armPad.position.set(side * 0.270, 0.616, 0.025);
+          armPad.rotation.x = Math.PI / 2 - 0.03;
+          armPad.scale.set(1.36, 1.0, 0.62);
+          armPad.position.set(side * 0.258, 0.630, 0.035);
           armPad.castShadow = true;
           armPad.receiveShadow = true;
           gamingChairGroup.add(armPad);
+
+          // Subtle white circular pivot caps at rear backrest & lower seat linkage joints
+          [
+            [side * 0.272, 0.450, 0.042],
+            [side * 0.246, 0.634, -0.228],
+          ].forEach(([px, py, pz]) => {
+            const pivotCap = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.015, 0.015, 0.012, 16),
+              chairTrimGrayMat
+            );
+            pivotCap.rotation.z = Math.PI / 2;
+            pivotCap.position.set(px, py, pz);
+            gamingChairGroup.add(pivotCap);
+          });
         });
 
-        // Curved cylindrical spine bracket connecting seat to reclined backrest
+        // Curved rear spine bracket connecting under-seat mechanism to reclined backrest
         const spineBracket = new THREE.Mesh(
           new THREE.CapsuleGeometry(0.026, 0.14, 8, 14),
           chairMechanismMat
@@ -10945,100 +11716,185 @@ export const Room3DScene: React.FC = () => {
         spineBracket.rotation.x = -0.18;
         gamingChairGroup.add(spineBracket);
 
-        // 4. Sculpted Smoothly Curved White Backrest Silhouette + Soft Wing Bolsters + Plump Light-Blue Pillows
+        // 4. Crisp Winged Racing Backrest + Quilted Sky-Blue Center Panel + Smooth White Trapezoid Headrest
         const backrestPivot = new THREE.Group();
         backrestPivot.position.set(0, 0.475, -0.218);
         backrestPivot.rotation.x = -0.11; // ~6.3 deg natural recline
 
-        // Continuous curvy racing-chair backrest outline with smooth Bézier shoulders & domed headrest
+        // Crisp racing-chair backrest outline with smooth continuous S-curve shoulders & headrest
         const backShape = new THREE.Shape();
-        backShape.moveTo(-0.16, 0.02);
-        backShape.quadraticCurveTo(-0.21, 0.18, -0.205, 0.38);
-        backShape.bezierCurveTo(-0.205, 0.52, -0.215, 0.60, -0.165, 0.67);
-        backShape.quadraticCurveTo(-0.145, 0.79, 0.0, 0.805);
-        backShape.quadraticCurveTo(0.145, 0.79, 0.165, 0.67);
-        backShape.bezierCurveTo(0.215, 0.60, 0.205, 0.52, 0.205, 0.38);
-        backShape.quadraticCurveTo(0.21, 0.18, 0.16, 0.02);
-        backShape.quadraticCurveTo(0.0, -0.015, -0.16, 0.02);
+        backShape.moveTo(-0.165, 0.015);
+        backShape.bezierCurveTo(-0.182, 0.14, -0.194, 0.28, -0.204, 0.39);
+        backShape.bezierCurveTo(-0.214, 0.46, -0.236, 0.505, -0.230, 0.555);
+        backShape.bezierCurveTo(-0.218, 0.615, -0.158, 0.648, -0.134, 0.700);
+        backShape.quadraticCurveTo(-0.122, 0.775, -0.085, 0.795);
+        backShape.quadraticCurveTo(0.0, 0.805, 0.085, 0.795);
+        backShape.quadraticCurveTo(0.122, 0.775, 0.134, 0.700);
+        backShape.bezierCurveTo(0.158, 0.648, 0.218, 0.615, 0.230, 0.555);
+        backShape.bezierCurveTo(0.236, 0.505, 0.214, 0.46, 0.204, 0.39);
+        backShape.bezierCurveTo(0.194, 0.28, 0.182, 0.14, 0.165, 0.015);
+        backShape.quadraticCurveTo(0.0, -0.015, -0.165, 0.015);
 
         const backGeo = new THREE.ExtrudeGeometry(backShape, {
-          depth: 0.044,
+          depth: 0.042,
           bevelEnabled: true,
-          bevelThickness: 0.032,
-          bevelSize: 0.028,
+          bevelThickness: 0.028,
+          bevelSize: 0.024,
           bevelSegments: 6,
-          curveSegments: 24,
+          curveSegments: 28,
         });
         const backSculptMesh = new THREE.Mesh(backGeo, chairLeatherWhiteMat);
-        backSculptMesh.position.set(0, 0.02, -0.022);
+        backSculptMesh.position.set(0, 0.02, -0.021);
         backSculptMesh.castShadow = true;
         backSculptMesh.receiveShadow = true;
         backrestPivot.add(backSculptMesh);
 
-        // Rounded pill-shaped harness accent slots on upper chest area
-        [-0.072, 0.072].forEach((hx) => {
-          const harnessSlot = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.015, 0.032, 8, 12),
+        // Continuous swept side bolsters flowing seamlessly from waist -> flared shoulder wings -> headrest
+        const makeSweptChairBolsterGeo = (
+          curve: THREE.CatmullRomCurve3,
+          tubularSegments: number,
+          radialSegments: number
+        ) => {
+          const stride = radialSegments + 1;
+          const positions: number[] = [];
+          const indices: number[] = [];
+          const sideRef = new THREE.Vector3(0, 0, 1);
+          const pt = new THREE.Vector3();
+          const tangent = new THREE.Vector3();
+          const normal = new THREE.Vector3();
+          const binormal = new THREE.Vector3();
+
+          const radiusAt = (t: number) => {
+            const rampUp = THREE.MathUtils.smoothstep(t, 0.0, 0.28);
+            const rampDown = 1.0 - THREE.MathUtils.smoothstep(t, 0.56, 1.0);
+            const mid = Math.min(rampUp, rampDown);
+            return 0.018 + 0.024 * mid;
+          };
+
+          for (let i = 0; i <= tubularSegments; i++) {
+            const t = i / tubularSegments;
+            curve.getPointAt(t, pt);
+            curve.getTangentAt(t, tangent).normalize();
+            normal.crossVectors(tangent, sideRef).normalize();
+            binormal.crossVectors(normal, tangent).normalize();
+            const r = radiusAt(t);
+            const rx = r * 0.94;
+            const rz = r * 1.24;
+
+            for (let j = 0; j <= radialSegments; j++) {
+              const phi = (j / radialSegments) * Math.PI * 2;
+              const cosP = Math.cos(phi);
+              const sinP = Math.sin(phi);
+              positions.push(
+                pt.x + cosP * rx * normal.x + sinP * rz * binormal.x,
+                pt.y + cosP * rx * normal.y + sinP * rz * binormal.y,
+                pt.z + cosP * rx * normal.z + sinP * rz * binormal.z
+              );
+            }
+          }
+
+          for (let i = 0; i < tubularSegments; i++) {
+            for (let j = 0; j < radialSegments; j++) {
+              const a = i * stride + j;
+              const b = (i + 1) * stride + j;
+              const c = (i + 1) * stride + (j + 1);
+              const d = i * stride + (j + 1);
+              indices.push(a, b, d, b, c, d);
+            }
+          }
+
+          // Watertight start & end caps
+          const startCenterIdx = positions.length / 3;
+          const pStart = curve.getPointAt(0);
+          positions.push(pStart.x, pStart.y, pStart.z);
+          for (let j = 0; j < radialSegments; j++) {
+            indices.push(startCenterIdx, j, j + 1);
+          }
+
+          const endCenterIdx = positions.length / 3;
+          const pEnd = curve.getPointAt(1);
+          positions.push(pEnd.x, pEnd.y, pEnd.z);
+          const endRingOffset = tubularSegments * stride;
+          for (let j = 0; j < radialSegments; j++) {
+            indices.push(endCenterIdx, endRingOffset + j + 1, endRingOffset + j);
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setIndex(indices);
+          geo.computeVertexNormals();
+          return geo;
+        };
+
+        [-1, 1].forEach((side) => {
+          const bolsterCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.168, 0.032, 0.018),
+            new THREE.Vector3(side * 0.184, 0.165, 0.032),
+            new THREE.Vector3(side * 0.198, 0.340, 0.040),
+            new THREE.Vector3(side * 0.226, 0.515, 0.040),
+            new THREE.Vector3(side * 0.182, 0.620, 0.032),
+            new THREE.Vector3(side * 0.138, 0.700, 0.022),
+            new THREE.Vector3(side * 0.118, 0.778, 0.014),
+          ]);
+          const bolsterGeo = makeSweptChairBolsterGeo(bolsterCurve, 44, 16);
+          const bolsterMesh = new THREE.Mesh(bolsterGeo, chairLeatherWhiteMat);
+          bolsterMesh.castShadow = true;
+          bolsterMesh.receiveShadow = true;
+          backrestPivot.add(bolsterMesh);
+
+          // Subtle inner piping seam accent tracing the continuous curve between center panel & side bolster
+          const pipingCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.132, 0.036, 0.044),
+            new THREE.Vector3(side * 0.146, 0.180, 0.052),
+            new THREE.Vector3(side * 0.156, 0.355, 0.054),
+            new THREE.Vector3(side * 0.172, 0.515, 0.054),
+            new THREE.Vector3(side * 0.140, 0.625, 0.050),
+            new THREE.Vector3(side * 0.112, 0.720, 0.046),
+          ]);
+          const pipingMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(pipingCurve, 36, 0.0042, 8, false),
             chairTrimGrayMat
           );
-          harnessSlot.rotation.z = Math.PI / 2;
-          harnessSlot.scale.set(1.0, 1.0, 2.2);
-          harnessSlot.position.set(hx, 0.615, 0.002);
-          backrestPivot.add(harnessSlot);
+          backrestPivot.add(pipingMesh);
         });
 
-        // Soft capsule backrest wing bolsters curving smoothly up waist & shoulders
-        [-1, 1].forEach((side) => {
-          const lowerWing = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.046, 0.36, 10, 18),
-            chairBolsterWhiteMat
-          );
-          lowerWing.position.set(side * 0.202, 0.25, 0.022);
-          lowerWing.rotation.z = side * 0.04;
-          lowerWing.rotation.y = -side * 0.24;
-          lowerWing.scale.set(0.95, 1.0, 1.15);
-          lowerWing.castShadow = true;
-          backrestPivot.add(lowerWing);
-
-          const shoulderWing = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.045, 0.16, 10, 18),
-            chairBolsterWhiteMat
-          );
-          shoulderWing.position.set(side * 0.195, 0.56, 0.020);
-          shoulderWing.rotation.z = side * 0.22;
-          shoulderWing.rotation.y = -side * 0.20;
-          shoulderWing.scale.set(1.05, 1.0, 1.10);
-          shoulderWing.castShadow = true;
-          backrestPivot.add(shoulderWing);
-        });
-
-        // Light-Blue Rectangular Center Color Block extending from below neck down to the seat (頸部往下一點延伸至座墊的淺藍色色塊)
-        const centerPatchShape = makeRoundedShape(0.21, 0.59, 0.014);
+        // Light-Blue Quilted Center Color Block extending from bottom crease up to chest seam (below headrest)
+        const centerPatchShape = makeRoundedShape(0.212, 0.535, 0.016);
         const centerPatchGeo = new THREE.ExtrudeGeometry(centerPatchShape, {
-          depth: 0.005,
+          depth: 0.006,
           bevelEnabled: true,
-          bevelThickness: 0.002,
+          bevelThickness: 0.0025,
           bevelSize: 0.003,
           bevelSegments: 3,
           curveSegments: 12,
         });
         const centerPatchMesh = new THREE.Mesh(centerPatchGeo, chairPillowBlueMat);
-        centerPatchMesh.position.set(0, 0.310, 0.051);
+        centerPatchMesh.position.set(0, 0.290, 0.047);
         centerPatchMesh.receiveShadow = true;
         backrestPivot.add(centerPatchMesh);
 
-        // White trim material for the bold straight vertical edge stripes on both pillows
+        // Horizontal quilted panel stitch seams across the sky-blue backrest panel (matching photo panels)
+        [0.24, 0.36, 0.48].forEach((sy) => {
+          const seamLine = new THREE.Mesh(
+            new THREE.BoxGeometry(0.208, 0.0032, 0.004),
+            chairTrimGrayMat
+          );
+          seamLine.position.set(0, sy, 0.053);
+          backrestPivot.add(seamLine);
+        });
+
+        // White trim material for pillow side panels & borders
         const pillowWhiteEdgeMat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
-          roughness: 0.62,
+          roughness: 0.58,
           metalness: 0.02,
         });
 
-        // Rectangular Light-Blue Lumbar Pillow with White Sides & Wider Straight White Vertical Stripes (側面全白＋加粗白直條紋長方形靠枕)
+        // Plump Light-Blue Lumbar Pillow with Crisp White Side Caps
         const lumbarGroup = new THREE.Group();
-        lumbarGroup.position.set(0, 0.165, 0.090);
+        lumbarGroup.position.set(0, 0.160, 0.092);
 
-        const lumbarShape = makeRoundedShape(0.275, 0.145, 0.022);
+        const lumbarShape = makeRoundedShape(0.275, 0.145, 0.024);
         const lumbarGeo = new THREE.ExtrudeGeometry(lumbarShape, {
           depth: 0.028,
           bevelEnabled: true,
@@ -11053,7 +11909,6 @@ export const Room3DScene: React.FC = () => {
         lumbarMain.receiveShadow = true;
         lumbarGroup.add(lumbarMain);
 
-        // Wrap-around white side caps + wider straight vertical stripes along left & right edges
         const lumbarStripeGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.026, 0.146, 0.010), {
           depth: 0.031,
           bevelEnabled: true,
@@ -11080,18 +11935,26 @@ export const Room3DScene: React.FC = () => {
         });
         backrestPivot.add(lumbarGroup);
 
-        // Rectangular Light-Blue Neck Pillow with White Sides & Wider Straight White Vertical Stripes (稍微往下移一丁點的頸枕)
+        // Butterfly / Bowtie Contoured Light-Blue Neck Pillow with White Side Trim (參照實物輪廓之蝴蝶/骨頭型淺藍頸枕)
         const neckGroup = new THREE.Group();
-        neckGroup.position.set(0, 0.658, 0.082);
+        neckGroup.position.set(0, 0.695, 0.082);
 
-        const neckShape = makeRoundedShape(0.215, 0.102, 0.018);
-        const neckGeo = new THREE.ExtrudeGeometry(neckShape, {
+        const neckButterflyShape = new THREE.Shape();
+        neckButterflyShape.moveTo(-0.095, -0.056);
+        neckButterflyShape.quadraticCurveTo(0.0, -0.034, 0.095, -0.056);
+        neckButterflyShape.quadraticCurveTo(0.118, -0.056, 0.118, 0.0);
+        neckButterflyShape.quadraticCurveTo(0.118, 0.056, 0.095, 0.056);
+        neckButterflyShape.quadraticCurveTo(0.0, 0.034, -0.095, 0.056);
+        neckButterflyShape.quadraticCurveTo(-0.118, 0.056, -0.118, 0.0);
+        neckButterflyShape.quadraticCurveTo(-0.118, -0.056, -0.095, -0.056);
+
+        const neckGeo = new THREE.ExtrudeGeometry(neckButterflyShape, {
           depth: 0.022,
           bevelEnabled: true,
-          bevelThickness: 0.016,
-          bevelSize: 0.012,
+          bevelThickness: 0.017,
+          bevelSize: 0.011,
           bevelSegments: 5,
-          curveSegments: 16,
+          curveSegments: 18,
         });
         const neckMain = new THREE.Mesh(neckGeo, chairPillowBlueMat);
         neckMain.position.set(0, 0, -0.011);
@@ -11099,17 +11962,17 @@ export const Room3DScene: React.FC = () => {
         neckMain.receiveShadow = true;
         neckGroup.add(neckMain);
 
-        // Wrap-around white side caps + wider straight vertical stripes along left & right edges
-        const neckStripeGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.022, 0.103, 0.008), {
+        // White corner piping tabs along left & right flared edges of neck pillow
+        const neckCornerPipeGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.020, 0.106, 0.008), {
           depth: 0.024,
           bevelEnabled: true,
-          bevelThickness: 0.0165,
-          bevelSize: 0.0125,
+          bevelThickness: 0.0175,
+          bevelSize: 0.0115,
           bevelSegments: 5,
           curveSegments: 12,
         });
-        [-0.0975, 0.0975].forEach((ex) => {
-          const neckWhiteStripe = new THREE.Mesh(neckStripeGeo, pillowWhiteEdgeMat);
+        [-0.106, 0.106].forEach((ex) => {
+          const neckWhiteStripe = new THREE.Mesh(neckCornerPipeGeo, pillowWhiteEdgeMat);
           neckWhiteStripe.position.set(ex, 0, -0.012);
           neckWhiteStripe.castShadow = true;
           neckGroup.add(neckWhiteStripe);
@@ -11120,7 +11983,7 @@ export const Room3DScene: React.FC = () => {
           chairStrapMat
         );
         neckStrap.rotation.x = Math.PI / 2;
-        neckStrap.position.set(0, 0.005, -0.064);
+        neckStrap.position.set(0, 0.004, -0.064);
         neckGroup.add(neckStrap);
 
         backrestPivot.add(neckGroup);
@@ -11209,15 +12072,15 @@ export const Room3DScene: React.FC = () => {
         });
 
         const rabbitEarsGroup = new THREE.Group();
-        rabbitEarsGroup.position.set(0, 0.808, -0.004);
+        rabbitEarsGroup.position.set(0, 0.836, 0.0);
 
         // Fluffy white fur headband arching gently over the top crest of the chair backrest
         const headbandCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.145, -0.058, 0.002),
-          new THREE.Vector3(-0.105, -0.008, 0.002),
+          new THREE.Vector3(-0.128, -0.056, 0.002),
+          new THREE.Vector3(-0.095, -0.008, 0.002),
           new THREE.Vector3(0.0, 0.012, 0.002),
-          new THREE.Vector3(0.105, -0.008, 0.002),
-          new THREE.Vector3(0.145, -0.058, 0.002),
+          new THREE.Vector3(0.095, -0.008, 0.002),
+          new THREE.Vector3(0.128, -0.056, 0.002),
         ]);
         const headbandMesh = new THREE.Mesh(
           new THREE.TubeGeometry(headbandCurve, 28, 0.014, 12, false),
@@ -11772,9 +12635,9 @@ export const Room3DScene: React.FC = () => {
             const BW_H = POD_H - 0.016;
             const BW_CX = -0.005;
             const BW_CY = POD_H / 2;
-            const NICHE_CX = -0.11;
+            const NICHE_CX = -0.10;
             const NICHE_CY = 0.59;
-            const NICHE_W = 0.44;
+            const NICHE_W = 0.52;
             const NICHE_H = 0.24;
             const NICHE_D = 0.080; // 8.0cm deep recessed headboard alcove (z: 1.45 -> 1.53)
 
@@ -13105,15 +13968,194 @@ export const Room3DScene: React.FC = () => {
               cylGroup.add(lowerInnerTooth);
             }
 
-            // Shrink slightly and stand inside the carved headboard niche on the left side facing out (-Z)
+            // Shrink slightly and stand inside the carved headboard niche between the clock and outlet facing out (-Z)
             cylGroup.scale.setScalar(0.72);
-            cylGroup.position.set(0.045, NICHE_CY - NICHE_H / 2, POD_L / 2 - 0.05 + 0.038);
-            cylGroup.rotation.y = Math.PI - 0.20;
+            cylGroup.position.set(0.012, NICHE_CY - NICHE_H / 2, POD_L / 2 - 0.05 + 0.038);
+            cylGroup.rotation.y = Math.PI - 0.12;
             podGroup.add(cylGroup);
 
-            // 2. Uchiwa Support Fan mounted on Interior Capsule Side Wall near Doorway (膠囊艙內稍微靠門口側牆面的推扇)
+            // 1B. Kizuki Nao ("Beginning / 高嶺のなでしこ") Clear Acrylic Standee Clock inside Headboard Niche (膠囊艙洞裡的城月菜央壓克力時鐘)
+            const naoClockTex = textureLoader.load('/assets/nao_clock_face.webp');
+            naoClockTex.colorSpace = THREE.SRGBColorSpace;
+            naoClockTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            extraRoomTexturesToDispose.push(naoClockTex);
+
+            const naoClockGroup = new THREE.Group();
+            const CLOCK_W = 0.092;
+            const CLOCK_H = 0.123; // 3:4 portrait aspect matching nao_clock_face.webp (512:682)
+            const CLOCK_T = 0.0055;
+            const CLOCK_TILT = -0.16; // Lean backward ~9 deg supported by rear metal stand-off legs
+
+            const clockPanelPivot = new THREE.Group();
+            clockPanelPivot.rotation.x = CLOCK_TILT;
+
+            // Crystal-clear beveled acrylic slab
+            const acrylicEdgeMat = new THREE.MeshPhysicalMaterial({
+              color: 0xf8fafc,
+              roughness: 0.06,
+              metalness: 0.02,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              transparent: true,
+              opacity: 0.36,
+              envMapIntensity: 1.45,
+            });
+            const acrylicSlabMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(CLOCK_W + 0.003, CLOCK_H + 0.003, CLOCK_T),
+              acrylicEdgeMat
+            );
+            acrylicSlabMesh.position.set(0, CLOCK_H / 2 + 0.001, 0);
+            acrylicSlabMesh.castShadow = true;
+            acrylicSlabMesh.receiveShadow = true;
+            clockPanelPivot.add(acrylicSlabMesh);
+
+            // Printed Kizuki Nao photo artwork face with crisp glossy acrylic sheen
+            const clockPhotoMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(CLOCK_W, CLOCK_H),
+              new THREE.MeshPhysicalMaterial({
+                map: naoClockTex,
+                color: 0xffffff,
+                roughness: 0.16,
+                metalness: 0.01,
+                clearcoat: 0.92,
+                clearcoatRoughness: 0.05,
+                envMapIntensity: 0.95,
+              })
+            );
+            clockPhotoMesh.position.set(0, CLOCK_H / 2 + 0.001, CLOCK_T / 2 + 0.0005);
+            clockPhotoMesh.castShadow = true;
+            clockPhotoMesh.receiveShadow = true;
+            clockPanelPivot.add(clockPhotoMesh);
+
+            // Compact black quartz clock movement housing mounted on back of acrylic
+            const clockBoxMat = new THREE.MeshStandardMaterial({
+              color: 0x16181d,
+              roughness: 0.48,
+              metalness: 0.15,
+            });
+            const HUB_X = 0.008 * CLOCK_W;
+            const HUB_Y = 0.513 * CLOCK_H + 0.001;
+            const quartzBox = new THREE.Mesh(
+              new THREE.BoxGeometry(0.024, 0.024, 0.010),
+              clockBoxMat
+            );
+            quartzBox.position.set(HUB_X, HUB_Y, -CLOCK_T / 2 - 0.005);
+            quartzBox.castShadow = true;
+            clockPanelPivot.add(quartzBox);
+
+            // Two brushed silver cylindrical stand-off peg legs propping up the acrylic frame at bottom corners
+            const clockSilverPegMat = new THREE.MeshStandardMaterial({
+              color: 0xdbe2ea,
+              roughness: 0.22,
+              metalness: 0.86,
+              envMapIntensity: 1.35,
+            });
+            [-0.38 * CLOCK_W, 0.38 * CLOCK_W].forEach((px) => {
+              // Front screw cap
+              const frontCap = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.0040, 0.0040, 0.0032, 16),
+                clockSilverPegMat
+              );
+              frontCap.rotation.x = Math.PI / 2;
+              frontCap.position.set(px, 0.075 * CLOCK_H, CLOCK_T / 2 + 0.0018);
+              frontCap.castShadow = true;
+              clockPanelPivot.add(frontCap);
+
+              // Rear stand-off support rod angling back onto the niche floor
+              const rearPeg = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.0030, 0.0026, 0.030, 14),
+                clockSilverPegMat
+              );
+              rearPeg.rotation.x = Math.PI / 2 - 0.18;
+              rearPeg.position.set(px, 0.070 * CLOCK_H, -CLOCK_T / 2 - 0.014);
+              rearPeg.castShadow = true;
+              clockPanelPivot.add(rearPeg);
+            });
+
+            // Central Brass Hex Nut Collar + Black Shaft Cap + Live Rotating Clock Hands
+            const clockBrassMat = new THREE.MeshStandardMaterial({
+              color: 0xd4af37,
+              roughness: 0.24,
+              metalness: 0.88,
+              envMapIntensity: 1.35,
+            });
+            const clockHandMat = new THREE.MeshStandardMaterial({
+              color: 0x0f1218,
+              roughness: 0.28,
+              metalness: 0.45,
+            });
+
+            const hubPivot = new THREE.Group();
+            hubPivot.position.set(HUB_X, HUB_Y, CLOCK_T / 2 + 0.0015);
+
+            const brassHexNut = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.0056, 0.0062, 0.0026, 6),
+              clockBrassMat
+            );
+            brassHexNut.rotation.x = Math.PI / 2;
+            brassHexNut.position.z = 0.0005;
+            hubPivot.add(brassHexNut);
+
+            const blackShaftCap = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.0028, 0.0028, 0.0042, 14),
+              clockHandMat
+            );
+            blackShaftCap.rotation.x = Math.PI / 2;
+            blackShaftCap.position.z = 0.0022;
+            hubPivot.add(blackShaftCap);
+
+            const hourPivot = new THREE.Group();
+            hourPivot.position.z = 0.0022;
+            const hourBlade = new THREE.Mesh(
+              new THREE.BoxGeometry(0.0022, 0.024, 0.0008),
+              clockHandMat
+            );
+            hourBlade.position.y = 0.010;
+            hourPivot.add(hourBlade);
+            naoClockHourRef.current = hourPivot;
+            hubPivot.add(hourPivot);
+
+            const minutePivot = new THREE.Group();
+            minutePivot.position.z = 0.0031;
+            const minuteBlade = new THREE.Mesh(
+              new THREE.BoxGeometry(0.0016, 0.033, 0.0008),
+              clockHandMat
+            );
+            minuteBlade.position.y = 0.014;
+            minutePivot.add(minuteBlade);
+            naoClockMinuteRef.current = minutePivot;
+            hubPivot.add(minutePivot);
+
+            const secondPivot = new THREE.Group();
+            secondPivot.position.z = 0.0039;
+            const secondBlade = new THREE.Mesh(
+              new THREE.BoxGeometry(0.0008, 0.036, 0.0006),
+              clockSilverPegMat
+            );
+            secondBlade.position.y = 0.014;
+            secondPivot.add(secondBlade);
+            naoClockSecondRef.current = secondPivot;
+            hubPivot.add(secondPivot);
+
+            // Set initial hand angles to current local time immediately
+            const initNow = new Date();
+            const initSec = initNow.getSeconds();
+            const initMin = initNow.getMinutes() + initSec / 60;
+            const initHr = (initNow.getHours() % 12) + initMin / 60;
+            secondPivot.rotation.z = -(initSec / 60) * Math.PI * 2;
+            minutePivot.rotation.z = -(initMin / 60) * Math.PI * 2;
+            hourPivot.rotation.z = -(initHr / 12) * Math.PI * 2;
+
+            clockPanelPivot.add(hubPivot);
+            naoClockGroup.add(clockPanelPivot);
+
+            naoClockGroup.position.set(0.098, NICHE_CY - NICHE_H / 2, POD_L / 2 - 0.05 + 0.034);
+            naoClockGroup.rotation.y = Math.PI - 0.12;
+            podGroup.add(naoClockGroup);
+
+            // 2. Uchiwa Support Fan mounted on Interior Capsule Left Wall directly to the right of the Headboard Poster (膠囊艙內床頭海報右側的涼海推扇)
             uchiwaFanGroup.scale.setScalar(1.16);
-            uchiwaFanGroup.position.set(-POD_W / 2 + wallT + 0.008, 0.80, -0.92);
+            uchiwaFanGroup.position.set(-POD_W / 2 + wallT + 0.008, 0.82, 0.63);
             uchiwaFanGroup.rotation.y = Math.PI / 2;
             podGroup.add(uchiwaFanGroup);
 
@@ -13156,9 +14198,9 @@ export const Room3DScene: React.FC = () => {
             const nicheWallFrontZ = POD_L / 2 - 0.05 + NICHE_D; // 1.530m (front face of recessed niche back panel)
             const nicheShelfY = NICHE_CY - NICHE_H / 2; // 0.470m
 
-            // Duplex 2-Outlet Wall Plate mounted at center of recessed headboard back panel
+            // Duplex 2-Outlet Wall Plate mounted cleanly to the right of the clock inside the recessed headboard panel
             const outletGroup = new THREE.Group();
-            outletGroup.position.set(-0.095, 0.605, nicheWallFrontZ);
+            outletGroup.position.set(-0.112, 0.605, nicheWallFrontZ);
 
             const outletPlate = new THREE.Mesh(
               new THREE.BoxGeometry(0.118, 0.072, 0.007),
@@ -13265,14 +14307,14 @@ export const Room3DScene: React.FC = () => {
               metalness: 0.04,
             });
             const cablePoints = [
-              new THREE.Vector3(-0.067, 0.601, nicheWallFrontZ - 0.040), // plugged into charger front
-              new THREE.Vector3(-0.067, 0.562, nicheWallFrontZ - 0.046), // gentle droop down
-              new THREE.Vector3(-0.058, nicheShelfY + 0.016, nicheWallFrontZ - 0.038),
-              new THREE.Vector3(-0.062, nicheShelfY + 0.003, nicheWallFrontZ - 0.020), // touches niche shelf
-              new THREE.Vector3(-0.115, nicheShelfY + 0.003, nicheWallFrontZ - 0.016), // back arc across shelf
-              new THREE.Vector3(-0.165, nicheShelfY + 0.003, nicheWallFrontZ - 0.035), // right loop
-              new THREE.Vector3(-0.145, nicheShelfY + 0.003, nicheWallFrontZ - 0.062), // front-right loop
-              new THREE.Vector3(-0.095, nicheShelfY + 0.003, nicheWallFrontZ - 0.066), // straight toward front lip
+              new THREE.Vector3(-0.084, 0.601, nicheWallFrontZ - 0.040), // plugged into charger front
+              new THREE.Vector3(-0.084, 0.562, nicheWallFrontZ - 0.046), // gentle droop down
+              new THREE.Vector3(-0.075, nicheShelfY + 0.016, nicheWallFrontZ - 0.038),
+              new THREE.Vector3(-0.079, nicheShelfY + 0.003, nicheWallFrontZ - 0.020), // touches niche shelf
+              new THREE.Vector3(-0.132, nicheShelfY + 0.003, nicheWallFrontZ - 0.016), // back arc across shelf
+              new THREE.Vector3(-0.182, nicheShelfY + 0.003, nicheWallFrontZ - 0.035), // right loop
+              new THREE.Vector3(-0.162, nicheShelfY + 0.003, nicheWallFrontZ - 0.062), // front-right loop
+              new THREE.Vector3(-0.112, nicheShelfY + 0.003, nicheWallFrontZ - 0.066), // straight toward front lip
             ];
             const cableCurve = new THREE.CatmullRomCurve3(cablePoints);
             const chargingCableMesh = new THREE.Mesh(
@@ -13285,7 +14327,7 @@ export const Room3DScene: React.FC = () => {
 
             // Phone Connector Plug Head (strain-relief boot + silver shell + gold USB-C/Lightning tip)
             const phonePlugGroup = new THREE.Group();
-            phonePlugGroup.position.set(-0.095, nicheShelfY + 0.0035, nicheWallFrontZ - 0.066);
+            phonePlugGroup.position.set(-0.112, nicheShelfY + 0.0035, nicheWallFrontZ - 0.066);
             phonePlugGroup.rotation.y = -Math.PI / 2 + 0.08;
 
             const plugBoot = new THREE.Mesh(
@@ -13315,7 +14357,7 @@ export const Room3DScene: React.FC = () => {
 
             // Capsule Bedside Light Switch Panel mounted inside the Right Side of the Recessed Niche
             const switchGroup = new THREE.Group();
-            switchGroup.position.set(-0.250, 0.605, nicheWallFrontZ);
+            switchGroup.position.set(-0.290, 0.605, nicheWallFrontZ);
             switchGroup.scale.setScalar(0.84);
 
             const switchPlate = new THREE.Mesh(
@@ -14221,8 +15263,18 @@ export const Room3DScene: React.FC = () => {
           wallCab.position.set(P_CAB_FIRST_X - idx * P_CAB_STEP, 0, P_CAB_Z);
           wallCab.rotation.y = Math.PI;
 
-          // On the 4th cabinet (closest to capsule pods), place the identical "涼海すう" illustrated cardboard box on bottom-tier rightmost
+          // On the 4th cabinet (idx === 3, viewer's rightmost cabinet closest to capsule pods), place all collectible boxes
           if (idx === 3) {
+            const pCabInnerLeftX = -(P_CAB_W - P_SIDE_THICK * 2) / 2;
+            const pCabInnerRightX = (P_CAB_W - P_SIDE_THICK * 2) / 2;
+            const pBodyHeight = P_CAB_H - P_PLINTH_H - P_CROWN_H;
+            const pTierPitch = (pBodyHeight - P_SHELF_THICK) / 6;
+            const pBottomShelfFloorY = P_PLINTH_H + P_SHELF_THICK;
+            const pThirdFromTopFloorY = P_PLINTH_H + P_SHELF_THICK + 3 * pTierPitch;
+            const pSecondFromTopFloorY = P_PLINTH_H + P_SHELF_THICK + 4 * pTierPitch;
+            const pTopTierFloorY = P_PLINTH_H + P_SHELF_THICK + 5 * pTierPitch;
+
+            // Bottom tier rightmost: "涼海すう" illustrated cardboard box
             const pWhiteBoxGroup = new THREE.Group();
             const pBoxCoreMesh = new THREE.Mesh(
               new THREE.BoxGeometry(BOX_W, BOX_H - 0.012, BOX_D),
@@ -14266,8 +15318,6 @@ export const Room3DScene: React.FC = () => {
             pLidCreaseBar.position.set(0, BOX_H - 0.012, BOX_D / 2 + 0.0015);
             pWhiteBoxGroup.add(pLidCreaseBar);
 
-            const pCabInnerRightX = (P_CAB_W - P_SIDE_THICK * 2) / 2;
-            const pBottomShelfFloorY = P_PLINTH_H + P_SHELF_THICK;
             pWhiteBoxGroup.position.set(
               pCabInnerRightX - 0.02 - BOX_W / 2,
               pBottomShelfFloorY,
@@ -14275,18 +15325,8 @@ export const Room3DScene: React.FC = () => {
             );
             pWhiteBoxGroup.rotation.y = -0.025;
             wallCab.add(pWhiteBoxGroup);
-          }
 
-          // On the 1st cabinet (idx === 0), place 「最愛チアモ」 color box on 2nd tier leftmost & MISSY box on 3rd tier rightmost
-          if (idx === 0) {
-            const pCabInnerLeftX = -(P_CAB_W - P_SIDE_THICK * 2) / 2;
-            const pCabInnerRightX = (P_CAB_W - P_SIDE_THICK * 2) / 2;
-            const pBodyHeight = P_CAB_H - P_PLINTH_H - P_CROWN_H;
-            const pTierPitch = (pBodyHeight - P_SHELF_THICK) / 6;
-            const pThirdFromTopFloorY = P_PLINTH_H + P_SHELF_THICK + 3 * pTierPitch;
-            const pSecondFromTopFloorY = P_PLINTH_H + P_SHELF_THICK + 4 * pTierPitch;
-
-            // 2nd tier from top leftmost (local -X -> viewer's left)
+            // 2nd tier from top leftmost (local -X -> viewer's left): 「最愛チアモ」 color box
             const pinkShelfChiamoGroup = createChiamoColorBoxGroup();
             pinkShelfChiamoGroup.position.set(
               pCabInnerLeftX + 0.025 + CBOX_W / 2,
@@ -14296,7 +15336,7 @@ export const Room3DScene: React.FC = () => {
             pinkShelfChiamoGroup.rotation.y = 0.06;
             wallCab.add(pinkShelfChiamoGroup);
 
-            // 3rd tier from top rightmost (local +X -> viewer's right)
+            // 3rd tier from top rightmost (local +X -> viewer's right): MISSY box
             missyBoxGroup.position.set(
               pCabInnerRightX - 0.025 - MISSY_W / 2,
               pThirdFromTopFloorY,
@@ -14304,6 +15344,115 @@ export const Room3DScene: React.FC = () => {
             );
             missyBoxGroup.rotation.y = -0.14;
             wallCab.add(missyBoxGroup);
+
+            // Topmost tier: Star Wish Project TwinkleE 1/8 BJD Blind Box
+            const twinkleeFrontTex = textureLoader.load('/assets/box_twinklee_front.webp');
+            twinkleeFrontTex.colorSpace = THREE.SRGBColorSpace;
+            twinkleeFrontTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            extraRoomTexturesToDispose.push(twinkleeFrontTex);
+
+            const createTwinkleESideTex = (variant: 'side' | 'top' | 'back') => {
+              const c = document.createElement('canvas');
+              c.width = variant === 'top' ? 512 : 256;
+              c.height = variant === 'top' ? 256 : 512;
+              const ctx = c.getContext('2d');
+              if (ctx) {
+                const w = c.width;
+                const h = c.height;
+                ctx.fillStyle = '#f5f4f0';
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = '#fce7f3';
+                ctx.fillRect(0, 0, w, h * 0.24);
+                ctx.fillStyle = '#e0f2fe';
+                ctx.fillRect(0, h * 0.78, w, h * 0.22);
+
+                for (let s = 0; s < 36; s++) {
+                  const sx = ((s * 67 + 19) % w);
+                  const sy = ((s * 97 + 29) % h);
+                  ctx.fillStyle = s % 3 === 0 ? '#1e293b' : s % 2 === 0 ? '#f472b6' : '#60a5fa';
+                  ctx.font = 'bold 16px sans-serif';
+                  ctx.fillText('★', sx, sy);
+                }
+
+                ctx.fillStyle = '#4c3e45';
+                ctx.font = 'bold 26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                if (variant === 'top') {
+                  ctx.fillText('TwinkleE 电子星女团', w / 2, h * 0.44);
+                  ctx.font = 'bold 16px sans-serif';
+                  ctx.fillStyle = '#db2777';
+                  ctx.fillText('STAR WISH PROJECT 星祈社', w / 2, h * 0.64);
+                } else if (variant === 'back') {
+                  ctx.fillText('TwinkleE', w / 2, h * 0.16);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(w * 0.22, h * 0.72, w * 0.56, 66);
+                  ctx.fillStyle = '#1e293b';
+                  for (let bx = w * 0.28; bx < w * 0.72; bx += 6) {
+                    ctx.fillRect(bx, h * 0.74, bx % 12 === 0 ? 3 : 1.5, 44);
+                  }
+                } else {
+                  ctx.save();
+                  ctx.translate(w / 2, h / 2);
+                  ctx.rotate(-Math.PI / 2);
+                  ctx.fillText('TwinkleE 电子星女团', 0, 0);
+                  ctx.restore();
+                }
+              }
+              const t = new THREE.CanvasTexture(c);
+              t.colorSpace = THREE.SRGBColorSpace;
+              t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+              extraRoomTexturesToDispose.push(t);
+              return t;
+            };
+
+            const twSideTex = createTwinkleESideTex('side');
+            const twTopTex = createTwinkleESideTex('top');
+            const twBackTex = createTwinkleESideTex('back');
+
+            const makeTwMat = (map: THREE.Texture) =>
+              new THREE.MeshPhysicalMaterial({
+                map,
+                color: 0xffffff,
+                roughness: 0.26,
+                metalness: 0.02,
+                clearcoat: 0.52,
+                clearcoatRoughness: 0.16,
+                envMapIntensity: 0.85,
+              });
+
+            const TW_H = 0.258;
+            const TW_W = TW_H * (512 / 738);
+            const TW_D = 0.088;
+
+            const twinkleeBoxGroup = new THREE.Group();
+            const twinkleeMain = new THREE.Mesh(
+              new THREE.BoxGeometry(TW_W, TW_H, TW_D),
+              [
+                makeTwMat(twSideTex),        // +X right
+                makeTwMat(twSideTex),        // -X left
+                makeTwMat(twTopTex),         // +Y top
+                makeTwMat(twBackTex),        // -Y bottom
+                makeTwMat(twinkleeFrontTex), // +Z front (facing into room)
+                makeTwMat(twBackTex),        // -Z back
+              ]
+            );
+            twinkleeMain.position.y = TW_H / 2;
+            twinkleeMain.castShadow = true;
+            twinkleeMain.receiveShadow = true;
+            twinkleeBoxGroup.add(twinkleeMain);
+
+            const twLidLip = new THREE.Mesh(
+              new THREE.BoxGeometry(TW_W + 0.0014, 0.0026, TW_D + 0.0014),
+              new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.48, metalness: 0.02 })
+            );
+            twLidLip.position.y = TW_H - 0.0022;
+            twinkleeBoxGroup.add(twLidLip);
+
+            twinkleeBoxGroup.position.set(0, pTopTierFloorY, 0.085);
+            twinkleeBoxGroup.rotation.y = 0.05;
+            wallCab.add(twinkleeBoxGroup);
           }
 
           // On the 3rd cabinet (idx === 2), display the Sayuri CD flanked by 2 matching-size CDs on tabletop stands on 2nd tier from top
@@ -15748,6 +16897,2856 @@ export const Room3DScene: React.FC = () => {
 
     (['purple', 'green', 'gold', 'pink'] as const).forEach(buildColoredRoomCore);
 
+    // --- 5B-2. 2F BLACK & LIGHT-PURPLE LACE ROOM (「黑紫蕾絲房」) ---
+    // Exact 7m x 7m x 3m basic room dimensions (X ∈ [-5.0, +2.0], Z ∈ [-3.5, +3.5], PR_CENTER_X = -1.5),
+    // themed in obsidian black & soft lavender-purple with delicate scalloped lace trims throughout.
+    const buildBlackLaceRoom = () => {
+      blChairGroupsRef.current = [];
+      blChairHitboxesRef.current = [];
+      const blState = extraRoomsRef.current.blacklace;
+      const blGroup = new THREE.Group();
+      blGroup.visible = activeRoomRef.current === 'blacklace';
+      blState.roomGroup = blGroup;
+
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+      // Procedural Textures
+      const createObsidianParquetTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.fillStyle = '#14101c';
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        const rows = 16;
+        const rowH = 1024 / rows;
+        const cols = 4;
+        const colW = 1024 / cols;
+        const palette = ['#20192b', '#1b1525', '#251d32', '#171220', '#292038'];
+        for (let r = 0; r < rows; r++) {
+          const y = r * rowH;
+          const shift = (r % 2) * (colW * 0.5);
+          for (let col = -1; col <= cols; col++) {
+            const x = col * colW + shift;
+            const idx = Math.floor((Math.sin(r * 13.7 + col * 29.1) * 0.5 + 0.5) * palette.length);
+            ctx.fillStyle = palette[idx % palette.length];
+            ctx.fillRect(x + 1, y + 1, colW - 2, rowH - 2);
+
+            ctx.fillStyle = 'rgba(196, 155, 255, 0.08)';
+            for (let g = 5; g < rowH - 4; g += 7) {
+              ctx.fillRect(x + 3, y + g, colW - 6, 1.2);
+            }
+            ctx.fillStyle = 'rgba(8, 6, 12, 0.72)';
+            ctx.fillRect(x, y + rowH - 2, colW, 2);
+            ctx.fillRect(x + colW - 2, y, 2, rowH);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3.2, 3.2);
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createDamaskWallTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        ctx.fillStyle = '#181320';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle satin vertical stripes
+        for (let x = 0; x < 512; x += 64) {
+          ctx.fillStyle = (x / 64) % 2 === 0 ? 'rgba(192, 132, 252, 0.05)' : 'rgba(10, 7, 15, 0.20)';
+          ctx.fillRect(x, 0, 32, 512);
+          ctx.fillStyle = 'rgba(216, 180, 254, 0.08)';
+          ctx.fillRect(x + 30, 0, 2, 512);
+        }
+
+        // Delicate lavender filigree damask medallions
+        const drawMotif = (cx: number, cy: number) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.strokeStyle = 'rgba(205, 165, 255, 0.14)';
+          ctx.fillStyle = 'rgba(192, 132, 252, 0.08)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 14, 24, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(a) * 18, Math.sin(a) * 18, 6, 11, a, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(233, 213, 255, 0.18)';
+          ctx.fill();
+          ctx.restore();
+        };
+
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 4; col++) {
+            const offset = (row % 2) * 64;
+            drawMotif((col * 128 + offset + 32) % 512, row * 128 + 64);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(6, 2.2);
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createLaceBorderTex = (tone: 'lavender' | 'black', repeatX: number) => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.clearRect(0, 0, 1024, 256);
+
+        const mainStroke = tone === 'lavender' ? '#edd9ff' : '#120e1a';
+        const softFill = tone === 'lavender' ? 'rgba(216, 180, 254, 0.42)' : 'rgba(24, 18, 34, 0.62)';
+        const accentStroke = tone === 'lavender' ? '#ffffff' : '#9f7aea';
+        const scallops = 8;
+        const step = 1024 / scallops;
+
+        // Top lace band header with woven diamond lattice
+        ctx.fillStyle = softFill;
+        ctx.fillRect(0, 0, 1024, 62);
+        ctx.strokeStyle = mainStroke;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.lineTo(1024, 4);
+        ctx.moveTo(0, 58);
+        ctx.lineTo(1024, 58);
+        ctx.stroke();
+
+        ctx.lineWidth = 1.6;
+        for (let x = -64; x < 1088; x += 28) {
+          ctx.beginPath();
+          ctx.moveTo(x, 6);
+          ctx.lineTo(x + 52, 58);
+          ctx.moveTo(x + 52, 6);
+          ctx.lineTo(x, 58);
+          ctx.stroke();
+        }
+
+        // Scalloped arches + floral eyelet embroidery + picot eyelash loops
+        for (let i = 0; i < scallops; i++) {
+          const cx = i * step + step * 0.5;
+          const r = step * 0.48;
+
+          // Scallop mesh fill
+          ctx.fillStyle = softFill;
+          ctx.beginPath();
+          ctx.arc(cx, 62, r, 0, Math.PI, false);
+          ctx.closePath();
+          ctx.fill();
+
+          // Outer double scallop outline
+          ctx.strokeStyle = mainStroke;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(cx, 62, r, 0.04, Math.PI - 0.04, false);
+          ctx.stroke();
+
+          ctx.strokeStyle = accentStroke;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(cx, 62, r - 11, 0.1, Math.PI - 0.1, false);
+          ctx.stroke();
+
+          // Radial lace web & inner floral rosette
+          ctx.strokeStyle = mainStroke;
+          ctx.lineWidth = 2.0;
+          for (let k = 1; k <= 5; k++) {
+            const ang = (k / 6) * Math.PI;
+            ctx.beginPath();
+            ctx.moveTo(cx, 62);
+            ctx.lineTo(cx + Math.cos(ang) * r, 62 + Math.sin(ang) * r);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = accentStroke;
+          for (let p = 0; p < 5; p++) {
+            const ang = (p / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(cx + Math.cos(ang) * 14, 92 + Math.sin(ang) * 14, 5.5, 9, ang + Math.PI / 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(cx, 92, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = mainStroke;
+          ctx.fill();
+
+          // Fine picot pearl loops along scalloped bottom edge
+          ctx.strokeStyle = mainStroke;
+          ctx.lineWidth = 2.4;
+          for (let p = 0; p <= 10; p++) {
+            const ang = 0.08 + (p / 10) * (Math.PI - 0.16);
+            const px = cx + Math.cos(ang) * (r + 5);
+            const py = 62 + Math.sin(ang) * (r + 5);
+            ctx.beginPath();
+            ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(repeatX, 1);
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createLaceRoundRugTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.clearRect(0, 0, 1024, 1024);
+
+        const cx = 512;
+        const cy = 512;
+
+        // Outer scalloped lavender lace doily edge
+        const outerScallops = 28;
+        ctx.fillStyle = 'rgba(221, 187, 255, 0.94)';
+        for (let i = 0; i < outerScallops; i++) {
+          const a = (i / outerScallops) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * 442, cy + Math.sin(a) * 442, 54, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#15101e';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 434, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lavender lace inner embroidery rings
+        ctx.strokeStyle = '#dfbeff';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 412, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(233, 213, 255, 0.58)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 386, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Mid lavender velvet ring
+        ctx.strokeStyle = '#9f6fe8';
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 342, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner black lace spokes & floral center medallion
+        ctx.fillStyle = '#1c1528';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 315, 0, Math.PI * 2);
+        ctx.fill();
+
+        const petals = 16;
+        for (let i = 0; i < petals; i++) {
+          const a = (i / petals) * Math.PI * 2;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.strokeStyle = 'rgba(224, 192, 255, 0.55)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(165, 0, 92, 26, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Center light-purple rosette
+        ctx.fillStyle = '#c084fc';
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.ellipse(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58, 22, 42, a + Math.PI / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#140f1d';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f3e8ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createLaceArtTex = (variant: 'rose' | 'moon' | 'butterfly') => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 640;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        ctx.fillStyle = '#140f1c';
+        ctx.fillRect(0, 0, 512, 640);
+
+        // Scalloped lavender lace mat border
+        ctx.strokeStyle = '#d8b4fe';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(26, 26, 460, 588);
+        for (let x = 36; x <= 476; x += 22) {
+          ctx.beginPath();
+          ctx.arc(x, 34, 9, 0, Math.PI * 2);
+          ctx.arc(x, 606, 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let y = 48; y <= 592; y += 22) {
+          ctx.beginPath();
+          ctx.arc(34, y, 9, 0, Math.PI * 2);
+          ctx.arc(478, y, 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Inner lavender vignette oval
+        const grad = ctx.createRadialGradient(256, 310, 20, 256, 310, 210);
+        grad.addColorStop(0, '#3f265d');
+        grad.addColorStop(1, '#150f20');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(256, 315, 168, 226, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(256, 315);
+        if (variant === 'rose') {
+          ctx.strokeStyle = '#f3e8ff';
+          ctx.fillStyle = '#c084fc';
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(a) * 48, Math.sin(a) * 48 - 16, 24, 38, a, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e9d5ff';
+          ctx.beginPath();
+          ctx.arc(0, -16, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#d8b4fe';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(0, 22);
+          ctx.lineTo(0, 145);
+          ctx.stroke();
+        } else if (variant === 'moon') {
+          ctx.fillStyle = '#f3e8ff';
+          ctx.beginPath();
+          ctx.arc(-10, -15, 76, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#241738';
+          ctx.beginPath();
+          ctx.arc(24, -28, 66, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e9d5ff';
+          [[-86, -110], [80, -90], [92, 60], [-72, 95], [14, 128]].forEach(([sx, sy]) => {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else {
+          ctx.fillStyle = '#d8b4fe';
+          ctx.strokeStyle = '#f5ebff';
+          ctx.lineWidth = 3;
+          [-1, 1].forEach((dir) => {
+            ctx.beginPath();
+            ctx.ellipse(dir * 52, -26, 48, 66, dir * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(dir * 38, 52, 34, 46, -dir * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+          ctx.fillStyle = '#140f1c';
+          ctx.fillRect(-5, -62, 10, 130);
+        }
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const obsidianParquetTex = createObsidianParquetTex();
+      const damaskWallTex = createDamaskWallTex();
+      const lavLaceLongTex = createLaceBorderTex('lavender', 10);
+      const lavLaceMedTex = createLaceBorderTex('lavender', 4);
+      const lavLaceShortTex = createLaceBorderTex('lavender', 2);
+      const blkLaceMedTex = createLaceBorderTex('black', 4);
+      const blkLaceShortTex = createLaceBorderTex('black', 2);
+      const roundRugTex = createLaceRoundRugTex();
+
+      // Shared Materials
+      const blackLacquerMat = new THREE.MeshStandardMaterial({
+        color: 0x181320,
+        roughness: 0.34,
+        metalness: 0.18,
+      });
+      const charcoalVelvetMat = new THREE.MeshStandardMaterial({
+        color: 0x1e1729,
+        roughness: 0.88,
+        metalness: 0.02,
+      });
+      const lightPurpleVelvetMat = new THREE.MeshStandardMaterial({
+        color: 0xc8a4f8,
+        roughness: 0.80,
+        metalness: 0.04,
+      });
+      const softLilacSatinMat = new THREE.MeshStandardMaterial({
+        color: 0xdcc4ff,
+        roughness: 0.45,
+        metalness: 0.08,
+      });
+      const antiqueSilverMat = new THREE.MeshStandardMaterial({
+        color: 0xd4cbe3,
+        roughness: 0.28,
+        metalness: 0.78,
+      });
+      const wainscotMat = new THREE.MeshStandardMaterial({
+        color: 0x16111e,
+        roughness: 0.50,
+        metalness: 0.08,
+      });
+      const lavLaceLongMat = new THREE.MeshStandardMaterial({
+        map: lavLaceLongTex,
+        transparent: true,
+        alphaTest: 0.14,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const lavLaceMedMat = new THREE.MeshStandardMaterial({
+        map: lavLaceMedTex,
+        transparent: true,
+        alphaTest: 0.14,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const lavLaceShortMat = new THREE.MeshStandardMaterial({
+        map: lavLaceShortTex,
+        transparent: true,
+        alphaTest: 0.14,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const blkLaceMedMat = new THREE.MeshStandardMaterial({
+        map: blkLaceMedTex,
+        transparent: true,
+        alphaTest: 0.14,
+        roughness: 0.82,
+        side: THREE.DoubleSide,
+      });
+      const blkLaceShortMat = new THREE.MeshStandardMaterial({
+        map: blkLaceShortTex,
+        transparent: true,
+        alphaTest: 0.14,
+        roughness: 0.82,
+        side: THREE.DoubleSide,
+      });
+
+      // 1. Floor (7m x 7m)
+      const blFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(PR_SIZE, PR_SIZE),
+        new THREE.MeshStandardMaterial({
+          map: obsidianParquetTex,
+          roughness: 0.44,
+          metalness: 0.10,
+        })
+      );
+      blFloor.rotation.x = -Math.PI / 2;
+      blFloor.position.set(PR_CENTER_X, 0, 0);
+      blFloor.receiveShadow = true;
+      blGroup.add(blFloor);
+
+      // 2. Starry Night Ceiling (7m x 7m) with Animated Multi-Tone Gradient Glow (繁星點點漸變發光天花板)
+      const createStarryCeilingTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        // Deep cosmic obsidian-violet sky gradient
+        const skyGrad = ctx.createRadialGradient(512, 512, 40, 512, 512, 720);
+        skyGrad.addColorStop(0, '#1e0f38');
+        skyGrad.addColorStop(0.45, '#110824');
+        skyGrad.addColorStop(1, '#06030e');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        // Diagonal Milky Way / lavender nebula wash across ceiling
+        ctx.save();
+        ctx.translate(512, 512);
+        ctx.rotate(-0.48);
+        const milkyGrad = ctx.createLinearGradient(0, -260, 0, 260);
+        milkyGrad.addColorStop(0, 'rgba(139, 92, 246, 0)');
+        milkyGrad.addColorStop(0.28, 'rgba(168, 85, 247, 0.14)');
+        milkyGrad.addColorStop(0.5, 'rgba(216, 180, 254, 0.24)');
+        milkyGrad.addColorStop(0.72, 'rgba(129, 140, 248, 0.14)');
+        milkyGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        ctx.fillStyle = milkyGrad;
+        ctx.fillRect(-760, -260, 1520, 520);
+        ctx.restore();
+
+        // Subtle gothic celestial border filigree around ceiling edges
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.22)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(24, 24, 976, 976);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(42, 42, 940, 940);
+
+        // 380 crisp pinpoint stars across varying magnitudes & starlight tints
+        const starColors = ['#ffffff', '#f3e8ff', '#ddd6fe', '#c7d2fe', '#fae8ff'];
+        for (let i = 0; i < 380; i++) {
+          const sx = ((Math.sin(i * 91.7 + 0.4) * 0.5 + 0.5) * 972) + 26;
+          const sy = ((Math.cos(i * 57.3 + 1.9) * 0.5 + 0.5) * 972) + 26;
+          const r = 0.9 + ((i * 7) % 10) * 0.19;
+          ctx.fillStyle = starColors[i % starColors.length];
+          ctx.globalAlpha = 0.45 + ((i * 13) % 10) * 0.055;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1.0;
+
+        // 38 soft-halo medium stars
+        for (let i = 0; i < 38; i++) {
+          const sx = ((Math.sin(i * 127.1 + 3.1) * 0.5 + 0.5) * 920) + 52;
+          const sy = ((Math.cos(i * 83.7 + 0.7) * 0.5 + 0.5) * 920) + 52;
+          const rad = 12 + (i % 4) * 5;
+          const g = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, rad);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.28, i % 2 === 0 ? 'rgba(233, 213, 255, 0.85)' : 'rgba(199, 210, 254, 0.85)');
+          g.addColorStop(1, 'rgba(192, 132, 252, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 16 hero sparkling 4-point flare stars
+        for (let i = 0; i < 16; i++) {
+          const sx = ((Math.sin(i * 41.3 + 2.2) * 0.5 + 0.5) * 860) + 82;
+          const sy = ((Math.cos(i * 63.9 + 4.1) * 0.5 + 0.5) * 860) + 82;
+          const arm = 18 + (i % 3) * 6;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(sx - arm, sy);
+          ctx.lineTo(sx + arm, sy);
+          ctx.moveTo(sx, sy - arm);
+          ctx.lineTo(sx, sy + arm);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createCeilingAuroraOverlayTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.clearRect(0, 0, 512, 512);
+
+        const g1 = ctx.createRadialGradient(180, 175, 16, 180, 175, 220);
+        g1.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+        g1.addColorStop(0.45, 'rgba(233, 213, 255, 0.36)');
+        g1.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, 512, 512);
+
+        const g2 = ctx.createRadialGradient(345, 335, 18, 345, 335, 210);
+        g2.addColorStop(0, 'rgba(255, 255, 255, 0.80)');
+        g2.addColorStop(0.48, 'rgba(199, 210, 254, 0.34)');
+        g2.addColorStop(1, 'rgba(129, 140, 248, 0)');
+        ctx.fillStyle = g2;
+        ctx.fillRect(0, 0, 512, 512);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const starryCeilingTex = createStarryCeilingTex();
+      const blCeilingMat = new THREE.MeshStandardMaterial({
+        map: starryCeilingTex,
+        emissiveMap: starryCeilingTex,
+        emissive: new THREE.Color(0xc084fc),
+        emissiveIntensity: 0.78,
+        roughness: 0.72,
+        metalness: 0.08,
+      });
+      const blCeiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(PR_SIZE, PR_SIZE),
+        blCeilingMat
+      );
+      blCeiling.position.set(PR_CENTER_X, PR_HEIGHT, 0);
+      blCeiling.rotation.x = Math.PI / 2;
+      blGroup.add(blCeiling);
+
+      // Additive Swirling Aurora Gradient Glow Layer on Ceiling
+      const auroraOverlayTex = createCeilingAuroraOverlayTex();
+      const blAuroraMat = new THREE.MeshBasicMaterial({
+        map: auroraOverlayTex,
+        color: new THREE.Color(0xa855f7),
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const blAuroraPivot = new THREE.Group();
+      blAuroraPivot.position.set(PR_CENTER_X, PR_HEIGHT - 0.004, 0);
+      const blAuroraPlane = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE * 0.96, PR_SIZE * 0.96), blAuroraMat);
+      blAuroraPlane.rotation.x = Math.PI / 2;
+      blAuroraPivot.add(blAuroraPlane);
+      blGroup.add(blAuroraPivot);
+
+      // 28 Suspended 3D Twinkling Ceiling Stars
+      const twinklingStars: Array<{ mat: THREE.MeshStandardMaterial; phase: number; speed: number }> = [];
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2 + (i % 3) * 0.35;
+        const rad = 0.85 + ((i * 19) % 11) * 0.21;
+        const sx = PR_CENTER_X + Math.cos(ang) * rad;
+        const sz = Math.sin(ang) * rad;
+        if (Math.abs(sx - PR_CENTER_X) > 3.25 || Math.abs(sz) > 3.25) continue;
+        const starMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: i % 2 === 0 ? 0xe9d5ff : 0xc7d2fe,
+          emissiveIntensity: 0.95,
+          roughness: 0.2,
+        });
+        const starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.016 + (i % 3) * 0.005, 0), starMat);
+        starMesh.position.set(sx, PR_HEIGHT - 0.025 - (i % 4) * 0.008, sz);
+        blGroup.add(starMesh);
+        twinklingStars.push({ mat: starMat, phase: i * 0.9, speed: 1.4 + (i % 5) * 0.35 });
+      }
+
+      // 3. Four Walls with Damask Black-Lavender Wallpaper + Lower Wainscoting + Lace Trim Moldings
+      const blWallMat = new THREE.MeshStandardMaterial({
+        map: damaskWallTex,
+        roughness: 0.68,
+        metalness: 0.05,
+      });
+
+      const blFrontWall = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE, PR_HEIGHT), blWallMat);
+      blFrontWall.position.set(PR_CENTER_X, PR_HEIGHT / 2, -PR_SIZE / 2);
+      blFrontWall.receiveShadow = true;
+      blGroup.add(blFrontWall);
+
+      const blBackWall = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE, PR_HEIGHT), blWallMat);
+      blBackWall.position.set(PR_CENTER_X, PR_HEIGHT / 2, PR_SIZE / 2);
+      blBackWall.rotation.y = Math.PI;
+      blBackWall.receiveShadow = true;
+      blGroup.add(blBackWall);
+
+      const blLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE, PR_HEIGHT), blWallMat);
+      blLeftWall.position.set(-5.0, PR_HEIGHT / 2, 0);
+      blLeftWall.rotation.y = Math.PI / 2;
+      blLeftWall.receiveShadow = true;
+      blGroup.add(blLeftWall);
+
+      const blRightWall = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE, PR_HEIGHT), blWallMat);
+      blRightWall.position.set(2.0, PR_HEIGHT / 2, 0);
+      blRightWall.rotation.y = -Math.PI / 2;
+      blRightWall.receiveShadow = true;
+      blGroup.add(blRightWall);
+
+      // Wainscoting, Lavender Chair-Rail, Baseboard, Crown Cornice & Hanging Lace Valances along walls
+      // (Keep the door-side front wall clean without hanging lace trims or decorative clutter)
+      const wallSpecs: Array<{ pos: [number, number, number]; rotY: number; isDoorWall?: boolean }> = [
+        { pos: [PR_CENTER_X, 0, -PR_SIZE / 2 + 0.014], rotY: 0, isDoorWall: true },
+        { pos: [PR_CENTER_X, 0, PR_SIZE / 2 - 0.014], rotY: Math.PI },
+        { pos: [-5.0 + 0.014, 0, 0], rotY: Math.PI / 2 },
+        { pos: [2.0 - 0.014, 0, 0], rotY: -Math.PI / 2 },
+      ];
+      wallSpecs.forEach(({ pos, rotY, isDoorWall }) => {
+        const wallTrim = new THREE.Group();
+        wallTrim.position.set(pos[0], pos[1], pos[2]);
+        wallTrim.rotation.y = rotY;
+
+        // Baseboard
+        const bb = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.11, 0.03), blackLacquerMat);
+        bb.position.set(0, 0.055, 0);
+        wallTrim.add(bb);
+
+        if (!isDoorWall) {
+          // Lower Wainscot Panel Band
+          const wainscot = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.74, 0.02), wainscotMat);
+          wainscot.position.set(0, 0.48, -0.004);
+          wallTrim.add(wainscot);
+
+          // Raised Wainscot Molded Frames (6 per wall)
+          for (let i = 0; i < 6; i++) {
+            const px = -2.85 + i * 1.14;
+            const panelFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.014), lightPurpleVelvetMat);
+            panelFrame.position.set(px, 0.48, 0.008);
+            wallTrim.add(panelFrame);
+            const panelInner = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.46, 0.016), charcoalVelvetMat);
+            panelInner.position.set(px, 0.48, 0.010);
+            wallTrim.add(panelInner);
+          }
+
+          // Lavender Chair-Rail & Hanging Lavender Lace Strip
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.045, 0.042), softLilacSatinMat);
+          rail.position.set(0, 0.87, 0.01);
+          wallTrim.add(rail);
+
+          const railLace = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE - 0.08, 0.14), lavLaceLongMat);
+          railLace.position.set(0, 0.79, 0.026);
+          wallTrim.add(railLace);
+
+          // Ceiling Crown Cornice & Lavender Lace Fringe
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.08, 0.055), blackLacquerMat);
+          crown.position.set(0, PR_HEIGHT - 0.04, 0.016);
+          wallTrim.add(crown);
+
+          const crownAccent = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.024, 0.062), softLilacSatinMat);
+          crownAccent.position.set(0, PR_HEIGHT - 0.088, 0.02);
+          wallTrim.add(crownAccent);
+
+          const crownLace = new THREE.Mesh(new THREE.PlaneGeometry(PR_SIZE - 0.06, 0.17), lavLaceLongMat);
+          crownLace.position.set(0, PR_HEIGHT - 0.175, 0.032);
+          wallTrim.add(crownLace);
+        } else {
+          // Clean black crown cornice on door wall without lace trim
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(PR_SIZE, 0.075, 0.05), blackLacquerMat);
+          crown.position.set(0, PR_HEIGHT - 0.038, 0.014);
+          wallTrim.add(crown);
+        }
+
+        blGroup.add(wallTrim);
+      });
+
+      // 4. Black Wooden Portal Return Door at exact front-left offset (-3.65, 0, -PR_SIZE / 2) — no lace pelmet
+      const createBlackWoodDoorTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.fillStyle = '#1b1a20';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let x = 0; x < 512; x += 4) {
+          const alpha = 0.14 + (((x * 13) % 7) / 7) * 0.18;
+          ctx.fillStyle = x % 8 === 0 ? `rgba(10, 9, 14, ${alpha.toFixed(2)})` : `rgba(54, 50, 64, ${(alpha * 0.55).toFixed(2)})`;
+          ctx.fillRect(x, 0, 1.8, 512);
+        }
+        ctx.strokeStyle = 'rgba(8, 8, 12, 0.42)';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < 20; i++) {
+          const gx = (i * 53 + 17) % 512;
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.bezierCurveTo(gx + ((i % 3) - 1) * 8, 170, gx - ((i % 3) - 1) * 7, 340, gx + (i % 2 === 0 ? 4 : -4), 512);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+      const blackWoodDoorTex = createBlackWoodDoorTex();
+
+      const blDoor = createPortalDoorAndDial({
+        colors: blState.colors,
+        hasColorSlot: blState.hasColorSlot,
+        initialIdx: blState.colorIdx,
+        currentAngle: blState.currentAngle,
+        showFloorLabel: true,
+        floorLabelTexture: door2FEngravingTex,
+        accentWoodTint: 0x1e1d24,
+        leafWoodTint: 0x25242d,
+        recessWoodTint: 0x131218,
+        hardwareTint: 0xd0c7df,
+        customWoodTexture: blackWoodDoorTex,
+      });
+      blDoor.doorGroup.position.set(-3.65, 0, -PR_SIZE / 2);
+      blGroup.add(blDoor.doorGroup);
+
+      blState.doorHitbox = blDoor.doorHitbox;
+      blState.doorLeafPivot = blDoor.leafPivot;
+      blState.wheelGroup = blDoor.wheelGroup;
+      blState.outerGearGroup = blDoor.outerGearGroup;
+      blState.dialHitbox = blDoor.dialHitbox;
+      blState.dialLight = blDoor.dialLight;
+      blState.tipGemMat = blDoor.tipGemMat;
+      blState.sectorMats = blDoor.sectorMats;
+      blState.rimGemMats = blDoor.rimGemMats;
+
+      // 5. Center Black Iron & Lavender Lace Drum Chandelier + Multi-Point Room Lighting Rig
+      const chandGroup = new THREE.Group();
+      chandGroup.position.set(PR_CENTER_X, PR_HEIGHT, 0);
+      const ceilingMedallion = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.04, 24), blackLacquerMat);
+      ceilingMedallion.position.y = -0.02;
+      chandGroup.add(ceilingMedallion);
+      const medallionLaceRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.37, 0.37, 0.10, 24, 1, true),
+        lavLaceShortMat
+      );
+      medallionLaceRing.position.y = -0.08;
+      chandGroup.add(medallionLaceRing);
+
+      const chandRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 12), antiqueSilverMat);
+      chandRod.position.y = -0.22;
+      chandGroup.add(chandRod);
+
+      // Outer black lace + inner lavender glowing shade drum
+      const innerDrum = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.39, 0.24, 28, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xe9d5ff,
+          emissive: 0xc084fc,
+          emissiveIntensity: 0.48,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+        })
+      );
+      innerDrum.position.y = -0.52;
+      chandGroup.add(innerDrum);
+
+      const outerDrumLace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.355, 0.405, 0.26, 28, 1, true),
+        blkLaceMedMat
+      );
+      outerDrumLace.position.y = -0.53;
+      chandGroup.add(outerDrumLace);
+
+      const lowerLaceSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.405, 0.43, 0.14, 28, 1, true),
+        lavLaceMedMat
+      );
+      lowerLaceSkirt.position.y = -0.71;
+      chandGroup.add(lowerLaceSkirt);
+
+      // Dangling lavender crystal drops
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: 0xe9d5ff,
+        emissive: 0xa855f7,
+        emissiveIntensity: 0.45,
+        roughness: 0.12,
+        metalness: 0.35,
+      });
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), crystalMat);
+        drop.scale.set(0.8, 1.5, 0.8);
+        drop.position.set(Math.cos(a) * 0.36, -0.78, Math.sin(a) * 0.36);
+        chandGroup.add(drop);
+      }
+      blGroup.add(chandGroup);
+
+      // Lighting Rig (bright enough for crisp readability on black velvet & purple lace)
+      const blMainLight = new THREE.PointLight(0xf6ebff, 2.75, 24, 1.0);
+      blMainLight.position.set(PR_CENTER_X, PR_HEIGHT - 0.62, 0);
+      blMainLight.castShadow = true;
+      blMainLight.shadow.mapSize.width = 1024;
+      blMainLight.shadow.mapSize.height = 1024;
+      blMainLight.shadow.bias = -0.0008;
+      blGroup.add(blMainLight);
+
+      const blUpGlow = new THREE.PointLight(0xd8b4fe, 1.15, 11.5, 1.08);
+      blUpGlow.position.set(PR_CENTER_X, PR_HEIGHT - 0.25, 0);
+      blGroup.add(blUpGlow);
+
+      // Register starry ceiling smooth gradient glow animator
+      const ceilingGradientStops = [
+        new THREE.Color(0xc084fc), // Lavender
+        new THREE.Color(0x818cf8), // Indigo Starlight
+        new THREE.Color(0xe879f9), // Orchid Violet
+        new THREE.Color(0x9333ea), // Deep Amethyst
+        new THREE.Color(0xddd6fe), // Pale Moonlit Lilac
+      ];
+      let blCeilingElapsed = 0;
+      const tmpCeilColorA = new THREE.Color();
+      const tmpCeilColorB = new THREE.Color();
+      const blAnimCallbacks: Array<(delta: number, elapsed: number) => void> = [];
+      blackLaceCeilingAnimatorRef.current = {
+        update: (delta: number) => {
+          blCeilingElapsed += delta;
+          const n = ceilingGradientStops.length;
+          const tCycle = (blCeilingElapsed * 0.24) % n;
+          const idx0 = Math.floor(tCycle);
+          const idx1 = (idx0 + 1) % n;
+          const frac = tCycle - idx0;
+          tmpCeilColorA.copy(ceilingGradientStops[idx0]).lerp(ceilingGradientStops[idx1], frac);
+          blCeilingMat.emissive.copy(tmpCeilColorA);
+          blCeilingMat.emissiveIntensity = 0.72 + Math.sin(blCeilingElapsed * 1.15) * 0.22;
+
+          // Phase-shifted aurora overlay gradient
+          const aCycle = (blCeilingElapsed * 0.24 + 1.8) % n;
+          const aIdx0 = Math.floor(aCycle);
+          const aIdx1 = (aIdx0 + 1) % n;
+          tmpCeilColorB.copy(ceilingGradientStops[aIdx0]).lerp(ceilingGradientStops[aIdx1], aCycle - aIdx0);
+          blAuroraMat.color.copy(tmpCeilColorB);
+          blAuroraMat.opacity = 0.30 + Math.sin(blCeilingElapsed * 0.9 + 1.0) * 0.12;
+          blAuroraPivot.rotation.y += delta * 0.045;
+
+          blUpGlow.color.copy(tmpCeilColorA);
+          blUpGlow.intensity = 1.05 + Math.sin(blCeilingElapsed * 1.15) * 0.25;
+
+          for (let i = 0; i < twinklingStars.length; i++) {
+            const st = twinklingStars[i];
+            st.mat.emissiveIntensity = 0.65 + (Math.sin(blCeilingElapsed * st.speed + st.phase) * 0.5 + 0.5) * 1.15;
+          }
+
+          for (let i = 0; i < blAnimCallbacks.length; i++) {
+            blAnimCallbacks[i](delta, blCeilingElapsed);
+          }
+        },
+      };
+
+      const blDoorLight = new THREE.PointLight(0xe9d5ff, 1.25, 10, 1.1);
+      blDoorLight.position.set(-3.65, 2.20, -2.05);
+      blGroup.add(blDoorLight);
+
+      const blBackFill = new THREE.PointLight(0xf2e4ff, 1.25, 11, 1.08);
+      blBackFill.position.set(-0.85, 2.25, 2.05);
+      blGroup.add(blBackFill);
+
+      const blDeskFill = new THREE.PointLight(0xf5ebff, 1.28, 10.6, 1.08);
+      blDeskFill.position.set(-3.85, 1.85, 0.35);
+      blGroup.add(blDeskFill);
+
+      const blRightCabLight = new THREE.PointLight(0xf2e4ff, 1.35, 8.8, 1.08);
+      blRightCabLight.position.set(0.45, 2.30, -1.05);
+      blGroup.add(blRightCabLight);
+
+      // 6. Round Black & Lavender Scalloped Lace Center Rug + Low Cabriole Tea Table + Cushions (z = 0, directly aligned beneath chandelier)
+      const rugMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(1.58, 64),
+        new THREE.MeshStandardMaterial({
+          map: roundRugTex,
+          transparent: true,
+          alphaTest: 0.12,
+          roughness: 0.88,
+        })
+      );
+      rugMesh.rotation.x = -Math.PI / 2;
+      rugMesh.position.set(PR_CENTER_X, 0.005, 0);
+      rugMesh.receiveShadow = true;
+      blGroup.add(rugMesh);
+
+      const teaTable = new THREE.Group();
+      teaTable.position.set(PR_CENTER_X, 0, 0);
+      const tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.04, 32), blackLacquerMat);
+      tTop.position.y = 0.38;
+      tTop.castShadow = true;
+      tTop.receiveShadow = true;
+      teaTable.add(tTop);
+      const tRim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.012, 10, 36), softLilacSatinMat);
+      tRim.rotation.x = Math.PI / 2;
+      tRim.position.y = 0.39;
+      teaTable.add(tRim);
+      // Draped lace skirt around coffee table
+      const tLaceSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.58, 0.14, 32, 1, true),
+        lavLaceMedMat
+      );
+      tLaceSkirt.position.y = 0.31;
+      teaTable.add(tLaceSkirt);
+      // Doily mat on tabletop
+      const tDoily = new THREE.Mesh(
+        new THREE.CircleGeometry(0.38, 32),
+        new THREE.MeshStandardMaterial({
+          map: roundRugTex,
+          transparent: true,
+          alphaTest: 0.15,
+          roughness: 0.85,
+        })
+      );
+      tDoily.rotation.x = -Math.PI / 2;
+      tDoily.position.y = 0.402;
+      teaTable.add(tDoily);
+      // 4 legs
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.016, 0.37, 12), blackLacquerMat);
+        leg.position.set(Math.cos(a) * 0.40, 0.185, Math.sin(a) * 0.40);
+        leg.castShadow = true;
+        teaTable.add(leg);
+      }
+      // Luminous Mystic Crystal Ball moved onto Center of Round Table (圓桌上的水晶球)
+      const crystalBallGroup = new THREE.Group();
+      crystalBallGroup.position.set(0, 0.402, 0);
+      crystalBallGroup.scale.setScalar(1.12);
+      const cbFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.028, 20), blackLacquerMat);
+      cbFoot.position.y = 0.014;
+      cbFoot.castShadow = true;
+      crystalBallGroup.add(cbFoot);
+      const cbCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.030, 20), antiqueSilverMat);
+      cbCollar.position.y = 0.043;
+      crystalBallGroup.add(cbCollar);
+      const cbLaceRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.074, 0.080, 0.026, 20, 1, true),
+        lavLaceShortMat
+      );
+      cbLaceRing.position.y = 0.042;
+      crystalBallGroup.add(cbLaceRing);
+
+      // Translucent iridescent crystal sphere + inner starlit violet nebula core
+      const cbSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.098, 32, 24),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf3e8ff,
+          emissive: 0xa855f7,
+          emissiveIntensity: 0.38,
+          roughness: 0.04,
+          metalness: 0.06,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          reflectivity: 1.0,
+          envMapIntensity: 1.85,
+          transparent: true,
+          opacity: 0.84,
+        })
+      );
+      cbSphere.position.y = 0.152;
+      cbSphere.castShadow = true;
+      crystalBallGroup.add(cbSphere);
+
+      const cbCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.052, 20, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0xe9d5ff,
+          emissive: 0xc084fc,
+          emissiveIntensity: 1.20,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 0.78,
+        })
+      );
+      cbCore.position.y = 0.152;
+      crystalBallGroup.add(cbCore);
+
+      const cbGlowLight = new THREE.PointLight(0xd8b4fe, 0.82, 2.5, 1.35);
+      cbGlowLight.position.set(0, 0.24, 0.02);
+      crystalBallGroup.add(cbGlowLight);
+      teaTable.add(crystalBallGroup);
+      blGroup.add(teaTable);
+
+      // Two Lace-Skirted Floor Cushions flanking the tea table
+      [-0.92, 0.92].forEach((offsetX, idx) => {
+        const cushion = new THREE.Group();
+        cushion.position.set(PR_CENTER_X + offsetX, 0, 0);
+        const padMat = idx === 0 ? lightPurpleVelvetMat : charcoalVelvetMat;
+        const skirtMat = idx === 0 ? blkLaceShortMat : lavLaceShortMat;
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.11, 24), padMat);
+        pad.position.y = 0.055;
+        pad.castShadow = true;
+        pad.receiveShadow = true;
+        cushion.add(pad);
+        const laceFlounce = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.305, 0.33, 0.09, 24, 1, true),
+          skirtMat
+        );
+        laceFlounce.position.y = 0.05;
+        cushion.add(laceFlounce);
+        blGroup.add(cushion);
+      });
+
+      // 7. Back-Left Corner (X ∈ [-4.95, -2.67], Z ∈ [+2.37, +3.43]): Elongated Single-Size Black & Lavender Lace Bed
+      const singleBedGroup = new THREE.Group();
+      // Centered in back-left corner against both left wall (X=-5.0) and back wall (Z=+3.5)
+      singleBedGroup.position.set(-3.81, 0, 2.90);
+      const bedLen = 2.28; // Elongated longitudinal bed length along X (headboard at -X left wall, foot at +X)
+      const bedWid = 1.06; // Along Z (single bed width)
+
+      // Black lacquered single bed frame
+      const sBedBase = new THREE.Mesh(new THREE.BoxGeometry(bedLen, 0.24, bedWid), blackLacquerMat);
+      sBedBase.position.y = 0.22;
+      sBedBase.castShadow = true;
+      sBedBase.receiveShadow = true;
+      singleBedGroup.add(sBedBase);
+
+      // Bed legs
+      [
+        [-bedLen / 2 + 0.06, -bedWid / 2 + 0.06],
+        [bedLen / 2 - 0.06, -bedWid / 2 + 0.06],
+        [-bedLen / 2 + 0.06, bedWid / 2 - 0.06],
+        [bedLen / 2 - 0.06, bedWid / 2 - 0.06],
+      ].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.12, 10), blackLacquerMat);
+        leg.position.set(lx, 0.06, lz);
+        singleBedGroup.add(leg);
+      });
+
+      // Scalloped lavender lace bed skirt along visible front (-Z) & foot (+X) sides
+      const bedFrontSkirt = new THREE.Mesh(new THREE.PlaneGeometry(bedLen, 0.19), lavLaceMedMat);
+      bedFrontSkirt.position.set(0, 0.13, -bedWid / 2 - 0.008);
+      bedFrontSkirt.rotation.y = Math.PI;
+      singleBedGroup.add(bedFrontSkirt);
+
+      const bedFootSkirt = new THREE.Mesh(new THREE.PlaneGeometry(bedWid, 0.19), lavLaceShortMat);
+      bedFootSkirt.position.set(bedLen / 2 + 0.008, 0.13, 0);
+      bedFootSkirt.rotation.y = Math.PI / 2;
+      singleBedGroup.add(bedFootSkirt);
+
+      // Mattress & Lavender Satin Duvet with Lace Border
+      const sMattress = new THREE.Mesh(
+        new THREE.BoxGeometry(bedLen - 0.10, 0.18, bedWid - 0.08),
+        softLilacSatinMat
+      );
+      sMattress.position.y = 0.43;
+      sMattress.castShadow = true;
+      sMattress.receiveShadow = true;
+      singleBedGroup.add(sMattress);
+
+      const sDuvet = new THREE.Mesh(
+        new THREE.BoxGeometry(bedLen * 0.68, 0.075, bedWid - 0.04),
+        charcoalVelvetMat
+      );
+      sDuvet.position.set(bedLen * 0.14, 0.52, 0);
+      sDuvet.castShadow = true;
+      singleBedGroup.add(sDuvet);
+
+      // Lavender folded top sheet + scalloped lace overhang across duvet fold & front edge
+      const sTopFold = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.082, bedWid - 0.03),
+        lightPurpleVelvetMat
+      );
+      sTopFold.position.set(-bedLen * 0.18, 0.524, 0);
+      singleBedGroup.add(sTopFold);
+
+      const sDuvetLace = new THREE.Mesh(new THREE.PlaneGeometry(bedLen * 0.68, 0.14), lavLaceMedMat);
+      sDuvetLace.position.set(bedLen * 0.14, 0.46, -bedWid / 2 - 0.015);
+      sDuvetLace.rotation.y = Math.PI;
+      singleBedGroup.add(sDuvetLace);
+
+      // Carved Black Headboard against Left Wall (-X) & Low Footboard (+X)
+      const sHeadboard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.12, bedWid + 0.04), blackLacquerMat);
+      sHeadboard.position.set(-bedLen / 2 + 0.045, 0.68, 0);
+      sHeadboard.castShadow = true;
+      singleBedGroup.add(sHeadboard);
+
+      const sHeadUpholstery = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.72, bedWid - 0.14),
+        lightPurpleVelvetMat
+      );
+      sHeadUpholstery.position.set(-bedLen / 2 + 0.095, 0.72, 0);
+      singleBedGroup.add(sHeadUpholstery);
+
+      const sHeadLaceInset = new THREE.Mesh(new THREE.PlaneGeometry(bedWid - 0.18, 0.14), blkLaceShortMat);
+      sHeadLaceInset.position.set(-bedLen / 2 + 0.12, 1.04, 0);
+      sHeadLaceInset.rotation.y = Math.PI / 2;
+      singleBedGroup.add(sHeadLaceInset);
+
+      const sFootboard = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, bedWid + 0.02), blackLacquerMat);
+      sFootboard.position.set(bedLen / 2 - 0.035, 0.38, 0);
+      sFootboard.castShadow = true;
+      singleBedGroup.add(sFootboard);
+
+      // Two Lace-Edged Pillows against Headboard
+      [-0.24, 0.24].forEach((pz, pIdx) => {
+        const pMat = pIdx === 0 ? softLilacSatinMat : charcoalVelvetMat;
+        const pLace = pIdx === 0 ? blkLaceShortMat : lavLaceShortMat;
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.42), pMat);
+        pillow.position.set(-bedLen / 2 + 0.28, 0.58, pz);
+        pillow.rotation.z = -0.22;
+        pillow.castShadow = true;
+        singleBedGroup.add(pillow);
+
+        const pTrim = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.07), pLace);
+        pTrim.position.set(-bedLen / 2 + 0.43, 0.55, pz);
+        pTrim.rotation.set(0, Math.PI / 2, 0);
+        singleBedGroup.add(pTrim);
+      });
+
+      // Wall-mounted Black & Lavender Lace Baldachin Bed Crown above Headboard
+      const crownBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, bedWid + 0.12, 14), blackLacquerMat);
+      crownBar.rotation.x = Math.PI / 2;
+      crownBar.position.set(-bedLen / 2 + 0.10, 2.28, 0);
+      singleBedGroup.add(crownBar);
+
+      const crownValance = new THREE.Mesh(new THREE.PlaneGeometry(bedWid + 0.10, 0.24), lavLaceShortMat);
+      crownValance.position.set(-bedLen / 2 + 0.12, 2.16, 0);
+      crownValance.rotation.y = Math.PI / 2;
+      singleBedGroup.add(crownValance);
+
+      [-bedWid / 2 - 0.01, bedWid / 2 + 0.01].forEach((cz) => {
+        const sheerCurtain = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.11, 1.72, 14),
+          new THREE.MeshStandardMaterial({
+            color: 0xb794f4,
+            roughness: 0.72,
+            transparent: true,
+            opacity: 0.52,
+          })
+        );
+        sheerCurtain.position.set(-bedLen / 2 + 0.10, 1.38, cz);
+        singleBedGroup.add(sheerCurtain);
+      });
+
+      const bedHitbox = new THREE.Mesh(
+        new THREE.BoxGeometry(bedLen + 0.04, 0.58, bedWid + 0.08),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      bedHitbox.name = 'bl_bed_hitbox';
+      bedHitbox.position.set(0, 0.34, 0);
+      singleBedGroup.add(bedHitbox);
+      blBedGroupRef.current = singleBedGroup;
+      blBedHitboxRef.current = bedHitbox;
+
+      blGroup.add(singleBedGroup);
+
+      // Bedside Standing Lace Floor Lamp at Foot of Single Bed (X = -2.32, Z = 3.06)
+      const bedsideLamp = new THREE.Group();
+      bedsideLamp.position.set(-2.32, 0, 3.06);
+      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.04, 18), blackLacquerMat);
+      lBase.position.y = 0.02;
+      bedsideLamp.add(lBase);
+      const lStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.48, 12), antiqueSilverMat);
+      lStem.position.y = 0.76;
+      bedsideLamp.add(lStem);
+      const lShade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.23, 0.26, 20, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xe9d5ff,
+          emissive: 0xc084fc,
+          emissiveIntensity: 0.42,
+          roughness: 0.65,
+          side: THREE.DoubleSide,
+        })
+      );
+      lShade.position.y = 1.54;
+      bedsideLamp.add(lShade);
+      const lShadeLace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.232, 0.25, 0.12, 20, 1, true),
+        blkLaceShortMat
+      );
+      lShadeLace.position.y = 1.38;
+      bedsideLamp.add(lShadeLace);
+      blGroup.add(bedsideLamp);
+
+      // 8. Left Wall Next to Bed (X = -4.58, Z = 0.80, spanning Z ∈ [-0.56, +2.16]): Double-Length (2.72m) Black & Lavender Lace Study Desk + 2 Chairs + Crystal Ball (書桌×2倍長 + 兩張椅子 + 水晶球)
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(-4.58, 0, 0.80);
+      deskGroup.rotation.y = Math.PI / 2;
+      const dLen = 2.72; // Double length (2 × 1.36m)
+
+      const dTop = new THREE.Mesh(new THREE.BoxGeometry(dLen, 0.048, 0.62), blackLacquerMat);
+      dTop.position.y = 0.76;
+      dTop.castShadow = true;
+      dTop.receiveShadow = true;
+      deskGroup.add(dTop);
+
+      const dTopTrim = new THREE.Mesh(new THREE.BoxGeometry(dLen + 0.02, 0.014, 0.64), softLilacSatinMat);
+      dTopTrim.position.y = 0.742;
+      deskGroup.add(dTopTrim);
+
+      // Full-length under-desk drawer apron + 4 lavender drawers (2 per study bay) + hanging lace trim
+      const dApron = new THREE.Mesh(new THREE.BoxGeometry(dLen - 0.10, 0.13, 0.56), charcoalVelvetMat);
+      dApron.position.y = 0.67;
+      deskGroup.add(dApron);
+      [-1.02, -0.44, 0.44, 1.02].forEach((dx) => {
+        const drawer = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.095, 0.022), softLilacSatinMat);
+        drawer.position.set(dx, 0.67, 0.285);
+        deskGroup.add(drawer);
+        const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.10, 8), antiqueSilverMat);
+        pull.rotation.z = Math.PI / 2;
+        pull.position.set(dx, 0.67, 0.304);
+        deskGroup.add(pull);
+      });
+
+      const dLaceTrim = new THREE.Mesh(new THREE.PlaneGeometry(dLen - 0.04, 0.11), lavLaceMedMat);
+      dLaceTrim.position.set(0, 0.65, 0.312);
+      deskGroup.add(dLaceTrim);
+
+      // 6 tapered black desk legs (left, center, right) with silver ferrules
+      [
+        [-1.26, -0.24],
+        [0, -0.24],
+        [1.26, -0.24],
+        [-1.26, 0.24],
+        [0, 0.24],
+        [1.26, 0.24],
+      ].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.017, 0.735, 12), blackLacquerMat);
+        leg.position.set(lx, 0.3675, lz);
+        leg.castShadow = true;
+        deskGroup.add(leg);
+        const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0165, 0.06, 10), antiqueSilverMat);
+        ferrule.position.set(lx, 0.03, lz);
+        deskGroup.add(ferrule);
+      });
+
+      // Desk Accessories — Left Study Station (Articulated Lace Desk Lamp + Open Notebook & Pen)
+      const deskLamp = new THREE.Group();
+      deskLamp.position.set(-1.14, 0.784, -0.15);
+      const dlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.088, 0.022, 18), blackLacquerMat);
+      dlBase.position.y = 0.011;
+      deskLamp.add(dlBase);
+      const dlStem = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.34, 10), antiqueSilverMat);
+      dlStem.position.set(0, 0.18, -0.02);
+      dlStem.rotation.x = 0.18;
+      deskLamp.add(dlStem);
+      const dlShade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.125, 0.13, 18, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0xe9d5ff,
+          emissive: 0xc084fc,
+          emissiveIntensity: 0.55,
+          roughness: 0.55,
+          side: THREE.DoubleSide,
+        })
+      );
+      dlShade.position.set(0, 0.35, 0.04);
+      dlShade.rotation.x = 0.25;
+      deskLamp.add(dlShade);
+      const dlLace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.126, 0.135, 0.055, 18, 1, true),
+        blkLaceShortMat
+      );
+      dlLace.position.set(0, 0.285, 0.058);
+      dlLace.rotation.x = 0.25;
+      deskLamp.add(dlLace);
+      deskGroup.add(deskLamp);
+
+      // Open Notebook & Pen at Left Station
+      const notebookCover = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.010, 0.22), charcoalVelvetMat);
+      notebookCover.position.set(-0.70, 0.789, 0.05);
+      deskGroup.add(notebookCover);
+      const notebookPages = new THREE.Mesh(
+        new THREE.BoxGeometry(0.295, 0.012, 0.20),
+        new THREE.MeshStandardMaterial({ color: 0xf4effa, roughness: 0.85 })
+      );
+      notebookPages.position.set(-0.70, 0.795, 0.05);
+      deskGroup.add(notebookPages);
+      const deskPen = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 8), antiqueSilverMat);
+      deskPen.rotation.set(0, 0.35, Math.PI / 2);
+      deskPen.position.set(-0.60, 0.806, 0.08);
+      deskGroup.add(deskPen);
+
+      // Right Study Station: Stacked Books, Lavender Pen Cup & Closed Grimoire Diary
+      [
+        { w: 0.22, h: 0.032, d: 0.16, y: 0.800, mat: blackLacquerMat },
+        { w: 0.20, h: 0.028, d: 0.15, y: 0.830, mat: lightPurpleVelvetMat },
+        { w: 0.18, h: 0.024, d: 0.14, y: 0.856, mat: softLilacSatinMat },
+      ].forEach((b, bIdx) => {
+        const book = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), b.mat);
+        book.position.set(1.08, b.y, -0.10);
+        book.rotation.y = (bIdx - 1) * 0.08;
+        book.castShadow = true;
+        deskGroup.add(book);
+      });
+      const penCup = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.095, 14), blackLacquerMat);
+      penCup.position.set(0.88, 0.832, -0.15);
+      deskGroup.add(penCup);
+      [-0.01, 0.012].forEach((px, pIdx) => {
+        const pencil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.004, 0.004, 0.13, 8),
+          pIdx === 0 ? softLilacSatinMat : antiqueSilverMat
+        );
+        pencil.position.set(0.88 + px, 0.87, -0.15);
+        pencil.rotation.z = pIdx === 0 ? 0.16 : -0.18;
+        deskGroup.add(pencil);
+      });
+
+      const closedDiary = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.18), lightPurpleVelvetMat);
+      closedDiary.position.set(0.66, 0.796, 0.06);
+      closedDiary.rotation.y = -0.12;
+      closedDiary.castShadow = true;
+      deskGroup.add(closedDiary);
+
+      // Two Matching Velvet & Lavender Lace Study Desk Chairs (兩張書桌椅)
+      [
+        { cx: -0.72, rotY: 0.12 },
+        { cx: 0.72, rotY: -0.10 },
+      ].forEach(({ cx, rotY }) => {
+        const deskChair = new THREE.Group();
+        deskChair.position.set(cx, 0, 0.50);
+        deskChair.rotation.y = rotY;
+        const dcSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.44), charcoalVelvetMat);
+        dcSeat.position.y = 0.44;
+        dcSeat.castShadow = true;
+        deskChair.add(dcSeat);
+        const dcCushion = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.40), lightPurpleVelvetMat);
+        dcCushion.position.y = 0.49;
+        deskChair.add(dcCushion);
+        const dcSkirt = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.10), lavLaceShortMat);
+        dcSkirt.position.set(0, 0.37, -0.222);
+        dcSkirt.rotation.y = Math.PI;
+        deskChair.add(dcSkirt);
+        const dcBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.48, 0.06), charcoalVelvetMat);
+        dcBack.position.set(0, 0.72, 0.20);
+        dcBack.castShadow = true;
+        deskChair.add(dcBack);
+        const dcBackTrim = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.12), lavLaceShortMat);
+        dcBackTrim.position.set(0, 0.90, 0.168);
+        dcBackTrim.rotation.y = Math.PI;
+        deskChair.add(dcBackTrim);
+        [
+          [-0.19, -0.18],
+          [0.19, -0.18],
+          [-0.19, 0.18],
+          [0.19, 0.18],
+        ].forEach(([lx, lz]) => {
+          const dcLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.013, 0.42, 10), blackLacquerMat);
+          dcLeg.position.set(lx, 0.21, lz);
+          dcLeg.castShadow = true;
+          deskChair.add(dcLeg);
+        });
+        const chairHitbox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.54, 0.90, 0.52),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        chairHitbox.name = 'bl_chair_hitbox';
+        chairHitbox.position.set(0, 0.45, 0);
+        deskChair.add(chairHitbox);
+        blChairGroupsRef.current.push(deskChair);
+        blChairHitboxesRef.current.push(chairHitbox);
+        deskGroup.add(deskChair);
+      });
+      blGroup.add(deskGroup);
+
+      // 8B. Desk-Side Matching Height Drawer Cabinet (X = -4.58, Z = -0.98, right side of desk) + Tea Set on Top (書桌右側同高抽屜櫃＋茶具)
+      const drawerCabGroup = new THREE.Group();
+      drawerCabGroup.position.set(-4.58, 0, -0.98);
+      drawerCabGroup.rotation.y = Math.PI / 2;
+
+      const dcW = 0.78;
+      const dcD = 0.62;
+      // Plinth base + cabinet body + top slab flush at Y = 0.784 (identical to desk top surface)
+      const cabPlinth = new THREE.Mesh(new THREE.BoxGeometry(dcW - 0.02, 0.06, dcD - 0.03), blackLacquerMat);
+      cabPlinth.position.y = 0.03;
+      cabPlinth.castShadow = true;
+      cabPlinth.receiveShadow = true;
+      drawerCabGroup.add(cabPlinth);
+
+      const cabBody = new THREE.Mesh(new THREE.BoxGeometry(dcW, 0.68, dcD - 0.02), blackLacquerMat);
+      cabBody.position.y = 0.40;
+      cabBody.castShadow = true;
+      cabBody.receiveShadow = true;
+      drawerCabGroup.add(cabBody);
+
+      const cabTop = new THREE.Mesh(new THREE.BoxGeometry(dcW + 0.02, 0.044, dcD), blackLacquerMat);
+      cabTop.position.y = 0.762; // top surface = 0.784m matching desk top
+      cabTop.castShadow = true;
+      cabTop.receiveShadow = true;
+      drawerCabGroup.add(cabTop);
+
+      const cabTopTrim = new THREE.Mesh(new THREE.BoxGeometry(dcW + 0.03, 0.014, dcD + 0.02), softLilacSatinMat);
+      cabTopTrim.position.y = 0.742;
+      drawerCabGroup.add(cabTopTrim);
+
+      // 4 stacked wide satin-lavender drawers with silver twin pulls + lace skirt trim
+      [0.145, 0.310, 0.475, 0.640].forEach((dy) => {
+        const dFace = new THREE.Mesh(new THREE.BoxGeometry(dcW - 0.09, 0.135, 0.022), softLilacSatinMat);
+        dFace.position.set(0, dy, dcD / 2 - 0.004);
+        drawerCabGroup.add(dFace);
+
+        [-0.16, 0.16].forEach((hx) => {
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), antiqueSilverMat);
+          handle.rotation.z = Math.PI / 2;
+          handle.position.set(hx, dy, dcD / 2 + 0.014);
+          drawerCabGroup.add(handle);
+        });
+      });
+
+      const cabUpperLace = new THREE.Mesh(new THREE.PlaneGeometry(dcW - 0.04, 0.08), lavLaceShortMat);
+      cabUpperLace.position.set(0, 0.715, dcD / 2 + 0.012);
+      drawerCabGroup.add(cabUpperLace);
+
+      const cabLowerLace = new THREE.Mesh(new THREE.PlaneGeometry(dcW - 0.04, 0.08), lavLaceShortMat);
+      cabLowerLace.position.set(0, 0.055, dcD / 2 + 0.008);
+      drawerCabGroup.add(cabLowerLace);
+
+      // Moved Tea Set + Mini Candle Lantern from Round Table onto Drawer Cabinet Top (Y = 0.784m)
+      const cabTeaDoily = new THREE.Mesh(
+        new THREE.CircleGeometry(0.24, 28),
+        new THREE.MeshStandardMaterial({
+          map: roundRugTex,
+          transparent: true,
+          alphaTest: 0.15,
+          roughness: 0.85,
+        })
+      );
+      cabTeaDoily.rotation.x = -Math.PI / 2;
+      cabTeaDoily.position.set(0, 0.786, 0.02);
+      drawerCabGroup.add(cabTeaDoily);
+
+      const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 14), lightPurpleVelvetMat);
+      teapot.scale.set(1.0, 0.86, 1.0);
+      teapot.position.set(-0.11, 0.844, 0.04);
+      teapot.castShadow = true;
+      drawerCabGroup.add(teapot);
+      const teapotLid = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), antiqueSilverMat);
+      teapotLid.position.set(-0.11, 0.909, 0.04);
+      drawerCabGroup.add(teapotLid);
+      [
+        [0.11, 0.10],
+        [0.15, -0.07],
+      ].forEach(([cx, cz]) => {
+        const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.008, 16), softLilacSatinMat);
+        saucer.position.set(cx, 0.790, cz);
+        drawerCabGroup.add(saucer);
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, 0.042, 14), blackLacquerMat);
+        cup.position.set(cx, 0.814, cz);
+        cup.castShadow = true;
+        drawerCabGroup.add(cup);
+      });
+      const miniLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.11, 12), crystalMat);
+      miniLantern.position.set(-0.02, 0.844, -0.15);
+      drawerCabGroup.add(miniLantern);
+
+      blGroup.add(drawerCabGroup);
+
+      // 9. Back Wall Along Side of Bed (Z = +3.45, parallel to front door wall): Moonlit Gothic Window with Black Velvet & Translucent Light-Purple Lace Curtains
+      const bedSideWin = new THREE.Group();
+      bedSideWin.position.set(-3.55, 1.66, 3.45);
+      bedSideWin.rotation.y = Math.PI;
+
+      const winGlass = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.26, 1.56),
+        new THREE.MeshStandardMaterial({
+          color: 0x2e1b4e,
+          emissive: 0x522b91,
+          emissiveIntensity: 0.48,
+          roughness: 0.15,
+          metalness: 0.2,
+        })
+      );
+      bedSideWin.add(winGlass);
+
+      // Black Gothic Window Frame & Twin Mullions
+      [
+        [1.34, 0.06, 0.05, 0, 0.80, 0.02],
+        [1.34, 0.06, 0.05, 0, -0.80, 0.02],
+        [0.06, 1.62, 0.05, -0.64, 0, 0.02],
+        [0.06, 1.62, 0.05, 0.64, 0, 0.02],
+        [0.035, 1.54, 0.03, 0, 0, 0.02],
+        [1.26, 0.03, 0.03, 0, 0.14, 0.02],
+      ].forEach(([fw, fh, fd, fx, fy, fz]) => {
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), blackLacquerMat);
+        mullion.position.set(fx, fy, fz);
+        bedSideWin.add(mullion);
+      });
+
+      // Curtain Rod & Lavender Lace Valance
+      const winRod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.64, 12), antiqueSilverMat);
+      winRod.rotation.z = Math.PI / 2;
+      winRod.position.set(0, 0.90, 0.09);
+      bedSideWin.add(winRod);
+
+      const winValance = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 0.24), lavLaceShortMat);
+      winValance.position.set(0, 0.78, 0.11);
+      bedSideWin.add(winValance);
+
+      // Outer Black Velvet Drapes + Inner Translucent Light-Purple Lace Curtains
+      [-0.64, 0.64].forEach((cx) => {
+        const blackDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.11, 1.72, 12), charcoalVelvetMat);
+        blackDrape.scale.set(1.1, 1.0, 0.65);
+        blackDrape.position.set(cx, 0.02, 0.085);
+        bedSideWin.add(blackDrape);
+
+        const sheerLace = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.44, 1.68),
+          new THREE.MeshStandardMaterial({
+            map: lavLaceShortTex,
+            transparent: true,
+            alphaTest: 0.10,
+            opacity: 0.85,
+            side: THREE.DoubleSide,
+          })
+        );
+        sheerLace.position.set(cx > 0 ? cx - 0.20 : cx + 0.20, 0.02, 0.06);
+        bedSideWin.add(sheerLace);
+      });
+      blGroup.add(bedSideWin);
+
+      // 9B. Back Wall Right Corner (X = 1.24, Z = 3.12, parallel to door facing -Z): Black & Light-Purple Lace Wardrobe (衣櫃)
+      const wardrobeGroup = new THREE.Group();
+      wardrobeGroup.position.set(1.24, 0, 3.12);
+      wardrobeGroup.rotation.y = Math.PI; // Back against Z=+3.5 wall, front facing -Z (parallel to door)
+      const wrW = 1.36;
+      const wrD = 0.64;
+      const wrH = 2.24;
+
+      // Main Wardrobe Carcass
+      const wrBody = new THREE.Mesh(new THREE.BoxGeometry(wrW, wrH - 0.16, wrD), blackLacquerMat);
+      wrBody.position.y = (wrH - 0.16) / 2 + 0.08;
+      wrBody.castShadow = true;
+      wrBody.receiveShadow = true;
+      wardrobeGroup.add(wrBody);
+
+      // Stepped Crown Cornice & Hanging Lavender Lace Cornice Trim
+      const wrCrown = new THREE.Mesh(new THREE.BoxGeometry(wrW + 0.08, 0.11, wrD + 0.08), blackLacquerMat);
+      wrCrown.position.y = wrH - 0.055;
+      wrCrown.castShadow = true;
+      wardrobeGroup.add(wrCrown);
+
+      const wrCrownLilac = new THREE.Mesh(new THREE.BoxGeometry(wrW + 0.06, 0.03, wrD + 0.06), softLilacSatinMat);
+      wrCrownLilac.position.y = wrH - 0.12;
+      wardrobeGroup.add(wrCrownLilac);
+
+      const wrCrownLace = new THREE.Mesh(new THREE.PlaneGeometry(wrW + 0.04, 0.13), lavLaceMedMat);
+      wrCrownLace.position.set(0, wrH - 0.18, wrD / 2 + 0.035);
+      wardrobeGroup.add(wrCrownLace);
+
+      // Base Plinth & Bottom Scalloped Lace Trim
+      const wrPlinth = new THREE.Mesh(new THREE.BoxGeometry(wrW + 0.03, 0.09, wrD + 0.03), blackLacquerMat);
+      wrPlinth.position.y = 0.045;
+      wardrobeGroup.add(wrPlinth);
+
+      // Two Double Doors with Raised Light-Purple Velvet Panels, Black Lace Overlay & Silver Handles
+      [-wrW * 0.245, wrW * 0.245].forEach((dx, dIdx) => {
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(wrW * 0.46, 1.48, 0.025), charcoalVelvetMat);
+        doorLeaf.position.set(dx, 1.32, wrD / 2 + 0.012);
+        wardrobeGroup.add(doorLeaf);
+
+        const doorInset = new THREE.Mesh(new THREE.BoxGeometry(wrW * 0.36, 1.32, 0.014), lightPurpleVelvetMat);
+        doorInset.position.set(dx, 1.32, wrD / 2 + 0.026);
+        wardrobeGroup.add(doorInset);
+
+        const doorLace = new THREE.Mesh(new THREE.PlaneGeometry(wrW * 0.34, 0.24), blkLaceShortMat);
+        doorLace.position.set(dx, 1.82, wrD / 2 + 0.036);
+        wardrobeGroup.add(doorLace);
+
+        const handleX = dIdx === 0 ? dx + wrW * 0.18 : dx - wrW * 0.18;
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.14, 10), antiqueSilverMat);
+        handle.position.set(handleX, 1.24, wrD / 2 + 0.042);
+        wardrobeGroup.add(handle);
+      });
+
+      // Lower Twin Drawers with Lavender Lace Hem
+      [-wrW * 0.245, wrW * 0.245].forEach((dx) => {
+        const drawerFace = new THREE.Mesh(new THREE.BoxGeometry(wrW * 0.45, 0.24, 0.025), softLilacSatinMat);
+        drawerFace.position.set(dx, 0.34, wrD / 2 + 0.012);
+        wardrobeGroup.add(drawerFace);
+
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), antiqueSilverMat);
+        knob.position.set(dx, 0.34, wrD / 2 + 0.035);
+        wardrobeGroup.add(knob);
+      });
+      const wrBottomLace = new THREE.Mesh(new THREE.PlaneGeometry(wrW, 0.10), lavLaceMedMat);
+      wrBottomLace.position.set(0, 0.16, wrD / 2 + 0.028);
+      wardrobeGroup.add(wrBottomLace);
+
+      blGroup.add(wardrobeGroup);
+
+      // 9C. Right Side Wall (X = +2.0, Z ∈ [-3.44, +1.34]): Four Lobby-Style Black Six-Tier Wooden Cabinets (黑色六層木櫃×4)
+      const BL_CAB_W = 1.12;
+      const BL_CAB_D = 0.44;
+      const BL_CAB_H = 2.16;
+      const BL_PLINTH_H = 0.08;
+      const BL_CROWN_H = 0.06;
+      const BL_SIDE_THICK = 0.036;
+      const BL_SHELF_THICK = 0.032;
+
+      const blCabWoodTex = blackWoodDoorTex.clone();
+      blCabWoodTex.repeat.set(1.2, 1.6);
+      blCabWoodTex.needsUpdate = true;
+      extraRoomTexturesToDispose.push(blCabWoodTex);
+
+      const blCabTrimWoodTex = blackWoodDoorTex.clone();
+      blCabTrimWoodTex.repeat.set(1.4, 0.5);
+      blCabTrimWoodTex.needsUpdate = true;
+      extraRoomTexturesToDispose.push(blCabTrimWoodTex);
+
+      const blCabBodyMat = new THREE.MeshStandardMaterial({
+        map: blCabWoodTex,
+        color: 0xf4f2f8,
+        roughness: 0.44,
+        metalness: 0.06,
+        envMapIntensity: 0.58,
+      });
+      const blCabTrimMat = new THREE.MeshStandardMaterial({
+        map: blCabTrimWoodTex,
+        color: 0xd0ccd8,
+        roughness: 0.48,
+        metalness: 0.06,
+        envMapIntensity: 0.54,
+      });
+      const blCabDarkMat = new THREE.MeshStandardMaterial({
+        color: 0x100e15,
+        roughness: 0.52,
+        metalness: 0.06,
+      });
+      const blCabBackMat = new THREE.MeshStandardMaterial({
+        color: 0x0b0910,
+        roughness: 0.72,
+        metalness: 0.03,
+      });
+
+      const createBlackLobbySixTierCabinet = () => {
+        const cab = new THREE.Group();
+
+        // 1. Grounded Plinth Base + Front Kickplate Trim
+        const plinthCore = new THREE.Mesh(
+          new THREE.BoxGeometry(BL_CAB_W - 0.03, BL_PLINTH_H, BL_CAB_D - 0.03),
+          blCabDarkMat
+        );
+        plinthCore.position.set(0, BL_PLINTH_H / 2, -0.01);
+        plinthCore.castShadow = true;
+        plinthCore.receiveShadow = true;
+        cab.add(plinthCore);
+
+        const kickplate = new THREE.Mesh(
+          new THREE.BoxGeometry(BL_CAB_W + 0.01, BL_PLINTH_H * 0.85, 0.024),
+          blCabTrimMat
+        );
+        kickplate.position.set(0, (BL_PLINTH_H * 0.85) / 2, BL_CAB_D / 2 - 0.008);
+        cab.add(kickplate);
+
+        // 2. Left & Right Vertical Side Panels + Front Stile Molding
+        const bodyHeight = BL_CAB_H - BL_PLINTH_H - BL_CROWN_H;
+        const sideGeo = new THREE.BoxGeometry(BL_SIDE_THICK, bodyHeight, BL_CAB_D);
+        const stileGeo = new THREE.BoxGeometry(0.044, bodyHeight, 0.014);
+
+        [-1, 1].forEach((side) => {
+          const sx = side * (BL_CAB_W / 2 - BL_SIDE_THICK / 2);
+          const sidePanel = new THREE.Mesh(sideGeo, blCabBodyMat);
+          sidePanel.position.set(sx, BL_PLINTH_H + bodyHeight / 2, 0);
+          sidePanel.castShadow = true;
+          sidePanel.receiveShadow = true;
+          cab.add(sidePanel);
+
+          const frontStile = new THREE.Mesh(stileGeo, blCabDarkMat);
+          frontStile.position.set(sx, BL_PLINTH_H + bodyHeight / 2, BL_CAB_D / 2 + 0.005);
+          frontStile.castShadow = true;
+          cab.add(frontStile);
+        });
+
+        // 3. Recessed Black Wood Back Panel
+        const cabBack = new THREE.Mesh(
+          new THREE.BoxGeometry(BL_CAB_W - BL_SIDE_THICK * 2 + 0.01, bodyHeight, 0.018),
+          blCabBackMat
+        );
+        cabBack.position.set(0, BL_PLINTH_H + bodyHeight / 2, -BL_CAB_D / 2 + 0.01);
+        cabBack.receiveShadow = true;
+        cab.add(cabBack);
+
+        // 4. Seven Horizontal Shelves Creating Six Distinct Open Tiers
+        const innerSpanW = BL_CAB_W - BL_SIDE_THICK * 2;
+        const shelfGeo = new THREE.BoxGeometry(innerSpanW, BL_SHELF_THICK, BL_CAB_D - 0.02);
+        const shelfLipGeo = new THREE.BoxGeometry(innerSpanW, BL_SHELF_THICK + 0.004, 0.014);
+        const tierPitch = (bodyHeight - BL_SHELF_THICK) / 6;
+
+        for (let i = 0; i <= 6; i++) {
+          const sy = BL_PLINTH_H + BL_SHELF_THICK / 2 + i * tierPitch;
+          const shelf = new THREE.Mesh(shelfGeo, blCabBodyMat);
+          shelf.position.set(0, sy, 0.004);
+          shelf.castShadow = true;
+          shelf.receiveShadow = true;
+          cab.add(shelf);
+
+          const shelfLip = new THREE.Mesh(shelfLipGeo, blCabDarkMat);
+          shelfLip.position.set(0, sy, BL_CAB_D / 2 - 0.003);
+          cab.add(shelfLip);
+        }
+
+        // 5. Stepped Crown Cornice Trim along Top Edge
+        const lowerCrown = new THREE.Mesh(
+          new THREE.BoxGeometry(BL_CAB_W + 0.028, BL_CROWN_H * 0.45, BL_CAB_D + 0.022),
+          blCabDarkMat
+        );
+        lowerCrown.position.set(0, BL_CAB_H - BL_CROWN_H + (BL_CROWN_H * 0.45) / 2, 0.008);
+        lowerCrown.castShadow = true;
+        cab.add(lowerCrown);
+
+        const upperCrown = new THREE.Mesh(
+          new THREE.BoxGeometry(BL_CAB_W + 0.06, BL_CROWN_H * 0.55, BL_CAB_D + 0.044),
+          blCabTrimMat
+        );
+        upperCrown.position.set(0, BL_CAB_H - (BL_CROWN_H * 0.55) / 2, 0.014);
+        upperCrown.castShadow = true;
+        cab.add(upperCrown);
+
+        return cab;
+      };
+
+      const BL_CAB_X = 2.0 - 0.07 - BL_CAB_D / 2; // 1.71: clean clearance from right wall wainscoting & crown
+      const BL_CAB_FIRST_Z = -PR_SIZE / 2 + 0.04 + (BL_CAB_W + 0.06) / 2 + 0.02; // -2.85
+      const BL_CAB_STEP = BL_CAB_W + 0.08;
+      for (let idx = 0; idx < 4; idx++) {
+        const blackWallCab = createBlackLobbySixTierCabinet();
+        blackWallCab.position.set(BL_CAB_X, 0, BL_CAB_FIRST_Z + idx * BL_CAB_STEP);
+        blackWallCab.rotation.y = -Math.PI / 2;
+        blGroup.add(blackWallCab);
+      }
+
+      // Right-Wall Velvet Armchair with Headrest Lace Doily (positioned cleanly between the 4 cabinets and back-right wardrobe)
+      const armchair = new THREE.Group();
+      armchair.position.set(1.42, 0, 2.02);
+      armchair.rotation.y = -Math.PI * 0.72;
+      const acSeat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.64), charcoalVelvetMat);
+      acSeat.position.y = 0.35;
+      acSeat.castShadow = true;
+      armchair.add(acSeat);
+      const acSkirtLace = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.14), lavLaceShortMat);
+      acSkirtLace.position.set(0, 0.24, 0.326);
+      armchair.add(acSkirtLace);
+      const acBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.14), charcoalVelvetMat);
+      acBack.position.set(0, 0.702, -0.25);
+      acBack.castShadow = true;
+      armchair.add(acBack);
+      const acDoily = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.22), lavLaceShortMat);
+      acDoily.position.set(0, 0.88, -0.174);
+      armchair.add(acDoily);
+      [-0.29, 0.29].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.47), lightPurpleVelvetMat);
+        arm.position.set(ax, 0.532, 0.06);
+        arm.castShadow = true;
+        armchair.add(arm);
+      });
+      [
+        [-0.28, -0.26],
+        [0.28, -0.26],
+        [-0.28, 0.26],
+        [0.28, 0.26],
+      ].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.28, 10), blackLacquerMat);
+        leg.position.set(lx, 0.14, lz);
+        armchair.add(leg);
+      });
+
+      // Decorative Transparent Starry Light-Purple Smoke Globe on Corner Armchair Seat (角落椅子上的淺紫色繁星煙霧透明地球儀)
+      const createStarrySmokeGlobeTex = (seedOffset: number) => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+        ctx.clearRect(0, 0, 512, 256);
+
+        // Organic swirling light-purple mist/smoke puffs with transparent pockets
+        for (let i = 0; i < 42; i++) {
+          const cx = ((Math.sin((i + seedOffset) * 37.3 + 0.8) * 0.5 + 0.5) * 512);
+          const cy = ((Math.cos((i + seedOffset) * 23.7 + 1.4) * 0.5 + 0.5) * 210) + 23;
+          const rx = 28 + (i % 5) * 16;
+          const ry = 18 + (i % 4) * 11;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(((i * 0.7) % Math.PI));
+          ctx.scale(1, ry / rx);
+          const g = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+          const tone = i % 3 === 0 ? '233, 213, 255' : i % 3 === 1 ? '216, 180, 254' : '192, 132, 252';
+          g.addColorStop(0, `rgba(${tone}, 0.44)`);
+          g.addColorStop(0.5, `rgba(${tone}, 0.18)`);
+          g.addColorStop(1, `rgba(${tone}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Pinpoint & sparkling starlight dots embedded inside the lavender smoke
+        for (let i = 0; i < 120; i++) {
+          const sx = ((Math.sin((i + seedOffset) * 91.1 + 2.1) * 0.5 + 0.5) * 504) + 4;
+          const sy = ((Math.cos((i + seedOffset) * 53.9 + 0.5) * 0.5 + 0.5) * 236) + 10;
+          const sr = 0.8 + (i % 4) * 0.65;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.96)' : 'rgba(243, 232, 255, 0.88)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (i % 14 === 0) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(sx - 6, sy);
+            ctx.lineTo(sx + 6, sy);
+            ctx.moveTo(sx, sy - 6);
+            ctx.lineTo(sx, sy + 6);
+            ctx.stroke();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const globeGroup = new THREE.Group();
+      globeGroup.position.set(0, 0.421, 0.03);
+      globeGroup.rotation.y = 0.28;
+
+      const glBase = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.106, 0.028, 20), blackLacquerMat);
+      glBase.position.y = 0.014;
+      glBase.castShadow = true;
+      globeGroup.add(glBase);
+      const glNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.068, 14), antiqueSilverMat);
+      glNeck.position.y = 0.062;
+      globeGroup.add(glNeck);
+
+      // Tilted Meridian C-Ring & Transparent Light-Purple Starry Smoke Sphere
+      const glTiltedPivot = new THREE.Group();
+      glTiltedPivot.position.y = 0.258;
+      glTiltedPivot.rotation.z = -0.41; // 23.5 deg axial tilt
+      const glMeridian = new THREE.Mesh(
+        new THREE.TorusGeometry(0.172, 0.0085, 10, 36, Math.PI * 1.15),
+        antiqueSilverMat
+      );
+      glMeridian.rotation.z = -Math.PI * 0.575;
+      glTiltedPivot.add(glMeridian);
+
+      const glAxis = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.352, 8), antiqueSilverMat);
+      glTiltedPivot.add(glAxis);
+
+      // Inner swirling light-purple starry smoke core + mid mist shell
+      const smokeTexA = createStarrySmokeGlobeTex(0);
+      const smokeTexB = createStarrySmokeGlobeTex(25);
+      const glSmokeInner = new THREE.Mesh(
+        new THREE.SphereGeometry(0.074, 24, 18),
+        new THREE.MeshStandardMaterial({
+          map: smokeTexA,
+          emissiveMap: smokeTexA,
+          emissive: 0xd8b4fe,
+          emissiveIntensity: 0.92,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      glSmokeInner.renderOrder = 1;
+      glTiltedPivot.add(glSmokeInner);
+
+      const glSmokeMid = new THREE.Mesh(
+        new THREE.SphereGeometry(0.112, 28, 20),
+        new THREE.MeshStandardMaterial({
+          map: smokeTexB,
+          emissiveMap: smokeTexB,
+          emissive: 0xe9d5ff,
+          emissiveIntensity: 0.74,
+          roughness: 0.60,
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      glSmokeMid.rotation.set(0.35, 1.4, 0.22);
+      glSmokeMid.renderOrder = 2;
+      glTiltedPivot.add(glSmokeMid);
+
+      // 28 Suspended 3D Starlight Motes Floating Inside the Transparent Sphere
+      const globeInnerStarMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xf3e8ff,
+        emissiveIntensity: 1.45,
+        roughness: 0.15,
+      });
+      const globeStarGeo = new THREE.OctahedronGeometry(0.0042, 0);
+      for (let i = 0; i < 28; i++) {
+        const theta = ((i * 137.5) * Math.PI) / 180;
+        const phi = Math.acos(1 - 2 * ((i + 0.5) / 28));
+        const r = 0.038 + (i % 5) * 0.019;
+        const starMote = new THREE.Mesh(globeStarGeo, globeInnerStarMat);
+        starMote.position.set(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.sin(theta)
+        );
+        starMote.renderOrder = 2;
+        glTiltedPivot.add(starMote);
+      }
+
+      // Outer Crystal-Clear Transparent Glass Sphere Shell
+      const glGlassSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.146, 32, 24),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xfaf5ff,
+          emissive: 0xc084fc,
+          emissiveIntensity: 0.16,
+          roughness: 0.03,
+          metalness: 0.02,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          reflectivity: 1.0,
+          envMapIntensity: 2.0,
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+        })
+      );
+      glGlassSphere.renderOrder = 3;
+      glTiltedPivot.add(glGlassSphere);
+
+      const glInnerGlow = new THREE.PointLight(0xe9d5ff, 0.45, 1.4, 1.5);
+      glTiltedPivot.add(glInnerGlow);
+
+      blAnimCallbacks.push((delta) => {
+        glSmokeInner.rotation.y += delta * 0.14;
+        glSmokeMid.rotation.y -= delta * 0.09;
+      });
+
+      globeGroup.add(glTiltedPivot);
+      armchair.add(globeGroup);
+
+      blGroup.add(armchair);
+
+      // 10. Door-Side Front Wall (Z = -3.45): Enlarged Designer Sirius (Canis Major) Constellation Tapestry (No Text)
+      const createSiriusTapestryTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 768;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        // Deep obsidian-plum woven linen backdrop
+        const bg = ctx.createRadialGradient(480, 340, 40, 512, 384, 650);
+        bg.addColorStop(0, '#271842');
+        bg.addColorStop(0.55, '#130c20');
+        bg.addColorStop(1, '#090610');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1024, 768);
+
+        // Subtle woven textile crosshatch
+        ctx.fillStyle = 'rgba(216, 180, 254, 0.035)';
+        for (let y = 0; y < 768; y += 4) ctx.fillRect(0, y, 1024, 1);
+        for (let x = 0; x < 1024; x += 6) ctx.fillRect(x, 0, 1, 768);
+
+        // Architectural double-line celestial frame + corner geometric diamonds
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.72)';
+        ctx.lineWidth = 3.2;
+        ctx.strokeRect(28, 28, 968, 712);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.36)';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(44, 44, 936, 680);
+
+        [
+          [56, 56],
+          [968, 56],
+          [56, 712],
+          [968, 712],
+        ].forEach(([cx, cy]) => {
+          ctx.fillStyle = 'rgba(233, 213, 255, 0.65)';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 10);
+          ctx.lineTo(cx + 10, cy);
+          ctx.lineTo(cx, cy + 10);
+          ctx.lineTo(cx - 10, cy);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // Fine concentric astrological orbits centered around Sirius
+        const siriusX = 485;
+        const siriusY = 278;
+        [135, 245, 365].forEach((rad, i) => {
+          ctx.save();
+          ctx.strokeStyle = i === 0 ? 'rgba(233, 213, 255, 0.28)' : 'rgba(192, 132, 252, 0.16)';
+          ctx.lineWidth = 1.8;
+          if (i === 1) ctx.setLineDash([10, 12]);
+          ctx.beginPath();
+          ctx.arc(siriusX, siriusY, rad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Delicate ambient micro-stars
+        for (let i = 0; i < 95; i++) {
+          const sx = ((Math.sin(i * 71.3 + 1.1) * 0.5 + 0.5) * 900) + 62;
+          const sy = ((Math.cos(i * 43.9 + 2.3) * 0.5 + 0.5) * 630) + 68;
+          const sr = 1.1 + (i % 3) * 0.65;
+          ctx.fillStyle = i % 4 === 0 ? 'rgba(243, 232, 255, 0.55)' : 'rgba(192, 132, 252, 0.34)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Enlarged & Pure Canis Major (Sirius) star pattern — zero text labels
+        const stars: Record<string, { x: number; y: number; r: number; hero?: boolean }> = {
+          theta: { x: 370, y: 118, r: 5.8 },
+          mu: { x: 320, y: 168, r: 4.8 },
+          gamma: { x: 278, y: 224, r: 6.4 },
+          iota: { x: 360, y: 214, r: 5.2 },
+          sirius: { x: 485, y: 278, r: 13.5, hero: true },
+          mirzam: { x: 708, y: 326, r: 9.0 },
+          nu2: { x: 526, y: 378, r: 5.0 },
+          omicron2: { x: 422, y: 428, r: 5.8 },
+          wezen: { x: 400, y: 548, r: 9.4 },
+          sigma: { x: 464, y: 608, r: 5.4 },
+          adhara: { x: 506, y: 682, r: 9.8 },
+          aludra: { x: 278, y: 668, r: 8.0 },
+          furud: { x: 722, y: 690, r: 6.4 },
+        };
+
+        // Constellation connecting lines
+        const links: Array<[keyof typeof stars, keyof typeof stars]> = [
+          ['theta', 'mu'],
+          ['mu', 'gamma'],
+          ['gamma', 'iota'],
+          ['iota', 'theta'],
+          ['iota', 'sirius'],
+          ['sirius', 'mirzam'],
+          ['sirius', 'nu2'],
+          ['nu2', 'omicron2'],
+          ['omicron2', 'wezen'],
+          ['wezen', 'aludra'],
+          ['wezen', 'sigma'],
+          ['sigma', 'adhara'],
+          ['adhara', 'furud'],
+        ];
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(233, 213, 255, 0.85)';
+        ctx.lineWidth = 3.2;
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 12;
+        links.forEach(([aKey, bKey]) => {
+          const a = stars[aKey];
+          const b = stars[bKey];
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // Draw stars & luminous Sirius 8-ray sparkle
+        Object.values(stars).forEach((s) => {
+          const glow = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.hero ? 76 : s.r * 4.0);
+          glow.addColorStop(0, '#ffffff');
+          glow.addColorStop(0.32, s.hero ? 'rgba(224, 195, 255, 0.94)' : 'rgba(216, 180, 254, 0.68)');
+          glow.addColorStop(1, 'rgba(192, 132, 252, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.hero ? 76 : s.r * 4.0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (s.hero) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.2;
+            [
+              [0, -64, 0, 64],
+              [-64, 0, 64, 0],
+            ].forEach(([x1, y1, x2, y2]) => {
+              ctx.beginPath();
+              ctx.moveTo(s.x + x1, s.y + y1);
+              ctx.lineTo(s.x + x2, s.y + y2);
+              ctx.stroke();
+            });
+            ctx.strokeStyle = 'rgba(233, 213, 255, 0.88)';
+            ctx.lineWidth = 2.0;
+            [
+              [-32, -32, 32, 32],
+              [-32, 32, 32, -32],
+            ].forEach(([x1, y1, x2, y2]) => {
+              ctx.beginPath();
+              ctx.moveTo(s.x + x1, s.y + y1);
+              ctx.lineTo(s.x + x2, s.y + y2);
+              ctx.stroke();
+            });
+          }
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const siriusTapestryTex = createSiriusTapestryTex();
+      const tapestryGroup = new THREE.Group();
+      // Enlarged designer tapestry centered cleanly above the designer two-seater sofa on the door wall
+      tapestryGroup.position.set(-0.45, 1.88, -PR_SIZE / 2 + 0.045);
+
+      const tapW = 2.46;
+      const tapH = 1.68;
+
+      // Designer asymmetric matte-black & brushed-silver hanging rod + hanging cord
+      const topRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, tapW + 0.36, 14), blackLacquerMat);
+      topRod.rotation.z = Math.PI / 2;
+      topRod.position.y = tapH / 2 + 0.036;
+      topRod.castShadow = true;
+      tapestryGroup.add(topRod);
+
+      [-(tapW / 2 + 0.18), tapW / 2 + 0.18].forEach((fx) => {
+        const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), antiqueSilverMat);
+        finial.position.set(fx, tapH / 2 + 0.036, 0);
+        tapestryGroup.add(finial);
+      });
+
+      // Triangle hanging cord & silver wall pin
+      const cordCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-tapW * 0.42, tapH / 2 + 0.036, -0.005),
+        new THREE.Vector3(0, tapH / 2 + 0.16, -0.015),
+        new THREE.Vector3(tapW * 0.42, tapH / 2 + 0.036, -0.005),
+      ]);
+      const hangCord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 16, 0.005, 8, false), softLilacSatinMat);
+      tapestryGroup.add(hangCord);
+      const topPin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 12), antiqueSilverMat);
+      topPin.rotation.x = Math.PI / 2;
+      topPin.position.set(0, tapH / 2 + 0.16, -0.015);
+      tapestryGroup.add(topPin);
+
+      // Tapestry woven fabric panel with subtle depth & soft starlit emissive glow
+      const tapPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(tapW, tapH, 0.014),
+        new THREE.MeshStandardMaterial({
+          map: siriusTapestryTex,
+          emissiveMap: siriusTapestryTex,
+          emissive: 0xd8b4fe,
+          emissiveIntensity: 0.26,
+          roughness: 0.78,
+          metalness: 0.04,
+        })
+      );
+      tapPanel.castShadow = true;
+      tapestryGroup.add(tapPanel);
+
+      // Weighted bottom rod + lavender lace hem trim along bottom of tapestry
+      const botRod = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, tapW + 0.14, 12), blackLacquerMat);
+      botRod.rotation.z = Math.PI / 2;
+      botRod.position.y = -tapH / 2 - 0.016;
+      tapestryGroup.add(botRod);
+
+      const tapBottomLace = new THREE.Mesh(new THREE.PlaneGeometry(tapW, 0.13), lavLaceMedMat);
+      tapBottomLace.position.set(0, -tapH / 2 - 0.08, 0.008);
+      tapestryGroup.add(tapBottomLace);
+
+      blGroup.add(tapestryGroup);
+
+      // 10B. Designer Two-Seater Black & Light-Purple Lace Sofa Directly Under the Tapestry (掛布下方雙人座沙發)
+      const sofaGroup = new THREE.Group();
+      sofaGroup.position.set(-0.45, 0, -3.03); // Flush against front wall below tapestry, facing +Z
+
+      const sofaW = 1.80;
+      // Sleek tapered black & silver stiletto legs
+      [
+        [-sofaW / 2 + 0.11, -0.29, 0.10],
+        [sofaW / 2 - 0.11, -0.29, -0.10],
+        [-sofaW / 2 + 0.11, 0.29, 0.10],
+        [sofaW / 2 - 0.11, 0.29, -0.10],
+      ].forEach(([lx, lz, tilt]) => {
+        const sLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.014, 0.17, 12), blackLacquerMat);
+        sLeg.position.set(lx, 0.085, lz);
+        sLeg.rotation.z = tilt;
+        sLeg.castShadow = true;
+        sofaGroup.add(sLeg);
+        const sFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.045, 10), antiqueSilverMat);
+        sFerrule.position.set(lx - Math.sin(tilt) * 0.06, 0.022, lz);
+        sFerrule.rotation.z = tilt;
+        sofaGroup.add(sFerrule);
+      });
+
+      // Architectural black lacquer base plinth + lavender satin piping & scalloped lace skirt
+      const sofaPlinth = new THREE.Mesh(new THREE.BoxGeometry(sofaW, 0.11, 0.78), blackLacquerMat);
+      sofaPlinth.position.y = 0.21;
+      sofaPlinth.castShadow = true;
+      sofaPlinth.receiveShadow = true;
+      sofaGroup.add(sofaPlinth);
+
+      const sofaPiping = new THREE.Mesh(new THREE.BoxGeometry(sofaW + 0.015, 0.022, 0.795), softLilacSatinMat);
+      sofaPiping.position.y = 0.27;
+      sofaGroup.add(sofaPiping);
+
+      const sofaSkirtLace = new THREE.Mesh(new THREE.PlaneGeometry(sofaW - 0.04, 0.11), lavLaceMedMat);
+      sofaSkirtLace.position.set(0, 0.15, 0.398);
+      sofaGroup.add(sofaSkirtLace);
+
+      // Twin plush charcoal-black velvet seat cushions with subtle channel bevels
+      [-0.38, 0.38].forEach((cx) => {
+        const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.145, 0.66), charcoalVelvetMat);
+        cushion.position.set(cx, 0.35, 0.04);
+        cushion.castShadow = true;
+        cushion.receiveShadow = true;
+        sofaGroup.add(cushion);
+
+        const cTrim = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.018, 0.02), softLilacSatinMat);
+        cTrim.position.set(cx, 0.35, 0.372);
+        sofaGroup.add(cTrim);
+      });
+
+      // Sculpted designer fluted channel backrest (black shell + 7 light-purple velvet vertical flutes + black lace crest)
+      const sofaBackShell = new THREE.Mesh(new THREE.BoxGeometry(sofaW - 0.04, 0.56, 0.14), charcoalVelvetMat);
+      sofaBackShell.position.set(0, 0.52, -0.32);
+      sofaBackShell.castShadow = true;
+      sofaGroup.add(sofaBackShell);
+
+      const fluteCount = 7;
+      for (let i = 0; i < fluteCount; i++) {
+        const fx = -0.66 + i * (1.32 / (fluteCount - 1));
+        const archH = 0.44 + Math.cos(((i - 3) / 3) * (Math.PI * 0.42)) * 0.08;
+        const flute = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.095, 0.095, archH, 14),
+          i % 2 === 0 ? lightPurpleVelvetMat : softLilacSatinMat
+        );
+        flute.scale.set(1.0, 1.0, 0.55);
+        flute.position.set(fx, 0.40 + archH / 2 - 0.02, -0.22);
+        flute.castShadow = true;
+        sofaGroup.add(flute);
+      }
+
+      const backLaceCrest = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.14), blkLaceShortMat);
+      backLaceCrest.position.set(0, 0.72, -0.165);
+      sofaGroup.add(backLaceCrest);
+
+      // Sweeping sculpted left & right designer armrests with satin piping & brushed silver cap
+      [-sofaW / 2 + 0.095, sofaW / 2 - 0.095].forEach((ax, idx) => {
+        const armBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.40, 0.76), charcoalVelvetMat);
+        armBody.position.set(ax, 0.45, -0.01);
+        armBody.castShadow = true;
+        sofaGroup.add(armBody);
+
+        const armCap = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.76, 16), lightPurpleVelvetMat);
+        armCap.rotation.x = Math.PI / 2;
+        armCap.scale.set(1.0, 1.0, 0.52);
+        armCap.position.set(ax, 0.65, -0.01);
+        armCap.castShadow = true;
+        sofaGroup.add(armCap);
+
+        const armFrontCap = new THREE.Mesh(new THREE.CircleGeometry(0.072, 16), softLilacSatinMat);
+        armFrontCap.position.set(ax, 0.65, 0.375);
+        sofaGroup.add(armFrontCap);
+
+        // Throw pillow tucked into each sofa arm corner
+        const throwPillow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.30, 0.11),
+          idx === 0 ? softLilacSatinMat : charcoalVelvetMat
+        );
+        throwPillow.position.set(ax > 0 ? ax - 0.18 : ax + 0.18, 0.54, -0.06);
+        throwPillow.rotation.set(-0.22, idx === 0 ? 0.38 : -0.38, idx === 0 ? -0.14 : 0.14);
+        throwPillow.castShadow = true;
+        sofaGroup.add(throwPillow);
+
+        const pillowLace = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.30, 0.09),
+          idx === 0 ? blkLaceShortMat : lavLaceShortMat
+        );
+        pillowLace.position.set(ax > 0 ? ax - 0.15 : ax + 0.15, 0.55, 0.002);
+        pillowLace.rotation.set(-0.22, idx === 0 ? 0.38 : -0.38, idx === 0 ? -0.14 : 0.14);
+        sofaGroup.add(pillowLace);
+      });
+
+      // Center cylindrical bolster throw pillow
+      const bolster = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.40, 18), lightPurpleVelvetMat);
+      bolster.rotation.z = Math.PI / 2;
+      bolster.position.set(0, 0.48, -0.08);
+      bolster.castShadow = true;
+      sofaGroup.add(bolster);
+
+      const sofaHitbox = new THREE.Mesh(
+        new THREE.BoxGeometry(sofaW + 0.06, 0.62, 0.84),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      sofaHitbox.name = 'bl_sofa_hitbox';
+      sofaHitbox.position.set(0, 0.41, 0);
+      sofaGroup.add(sofaHitbox);
+      blSofaGroupRef.current = sofaGroup;
+      blSofaHitboxRef.current = sofaHitbox;
+
+      blGroup.add(sofaGroup);
+
+      // 10C. Door-Side Front-Left Corner (X = -4.66, Z = -3.18): Obsidian & Silver Umbrella Stand + Black Lace Umbrella (門旁角落傘筒＋黑色蕾絲傘)
+      const umbrellaStandGroup = new THREE.Group();
+      umbrellaStandGroup.position.set(-4.66, 0, -3.18);
+
+      const usBase = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.175, 0.036, 24), blackLacquerMat);
+      usBase.position.y = 0.018;
+      usBase.castShadow = true;
+      usBase.receiveShadow = true;
+      umbrellaStandGroup.add(usBase);
+
+      const usBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.145, 0.142, 0.48, 24, 1, true),
+        charcoalVelvetMat
+      );
+      usBody.position.y = 0.27;
+      usBody.castShadow = true;
+      umbrellaStandGroup.add(usBody);
+
+      const usInnerWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.136, 0.134, 0.47, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x09070d, roughness: 0.85, side: THREE.BackSide })
+      );
+      usInnerWall.position.y = 0.27;
+      umbrellaStandGroup.add(usInnerWall);
+
+      const usInnerFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(0.136, 20),
+        new THREE.MeshStandardMaterial({ color: 0x161220, roughness: 0.65 })
+      );
+      usInnerFloor.rotation.x = -Math.PI / 2;
+      usInnerFloor.position.y = 0.038;
+      umbrellaStandGroup.add(usInnerFloor);
+
+      const usTopRim = new THREE.Mesh(new THREE.TorusGeometry(0.142, 0.012, 12, 28), antiqueSilverMat);
+      usTopRim.rotation.x = Math.PI / 2;
+      usTopRim.position.y = 0.51;
+      umbrellaStandGroup.add(usTopRim);
+
+      const usFootRing = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.008, 10, 24), antiqueSilverMat);
+      usFootRing.rotation.x = Math.PI / 2;
+      usFootRing.position.y = 0.045;
+      umbrellaStandGroup.add(usFootRing);
+
+      const usLaceBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.148, 0.150, 0.12, 24, 1, true),
+        lavLaceShortMat
+      );
+      usLaceBand.position.y = 0.43;
+      umbrellaStandGroup.add(usLaceBand);
+
+      // Resting Folded Black Lace Umbrella inside the Umbrella Stand
+      const blackLaceUmbrella = new THREE.Group();
+      blackLaceUmbrella.position.set(-0.02, 0.04, 0.02);
+      blackLaceUmbrella.rotation.set(0.14, 0.35, -0.13);
+
+      const umbFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.009, 0.08, 10), antiqueSilverMat);
+      umbFerrule.position.y = 0.04;
+      blackLaceUmbrella.add(umbFerrule);
+
+      const umbShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.78, 12), blackLacquerMat);
+      umbShaft.position.y = 0.47;
+      umbShaft.castShadow = true;
+      blackLaceUmbrella.add(umbShaft);
+
+      // Folded fluted black parasol canopy + dual scalloped black lace ruffles + lavender tie strap
+      const umbCanopy = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.058, 0.54, 10),
+        new THREE.MeshStandardMaterial({ color: 0x110d18, roughness: 0.76, metalness: 0.05 })
+      );
+      umbCanopy.position.y = 0.42;
+      umbCanopy.castShadow = true;
+      blackLaceUmbrella.add(umbCanopy);
+
+      const umbLaceTierLower = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.048, 0.072, 0.14, 16, 1, true),
+        blkLaceMedMat
+      );
+      umbLaceTierLower.position.y = 0.21;
+      blackLaceUmbrella.add(umbLaceTierLower);
+
+      const umbLaceTierMid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.030, 0.050, 0.12, 16, 1, true),
+        blkLaceShortMat
+      );
+      umbLaceTierMid.position.y = 0.46;
+      blackLaceUmbrella.add(umbLaceTierMid);
+
+      const umbTieStrap = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.006, 8, 18), softLilacSatinMat);
+      umbTieStrap.rotation.x = Math.PI / 2;
+      umbTieStrap.position.y = 0.52;
+      blackLaceUmbrella.add(umbTieStrap);
+
+      const umbNeckCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 12), antiqueSilverMat);
+      umbNeckCollar.position.y = 0.85;
+      blackLaceUmbrella.add(umbNeckCollar);
+
+      const umbHandleArc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.044, 0.011, 10, 20, Math.PI),
+        blackLacquerMat
+      );
+      umbHandleArc.position.set(0.044, 0.86, 0);
+      umbHandleArc.castShadow = true;
+      blackLaceUmbrella.add(umbHandleArc);
+
+      const umbHandleTip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), antiqueSilverMat);
+      umbHandleTip.position.set(0.088, 0.86, 0);
+      blackLaceUmbrella.add(umbHandleTip);
+
+      umbrellaStandGroup.add(blackLaceUmbrella);
+      blGroup.add(umbrellaStandGroup);
+
+      // 10D. Other Side of Door Beside the Sofa (X = -2.12, Z = -3.26): Small Shoe Cabinet + 4 Pairs of Slippers (門另一側沙發旁小鞋櫃＋四雙拖鞋)
+      const shoeCabGroup = new THREE.Group();
+      shoeCabGroup.position.set(-2.12, 0, -3.26); // Flush against front wall between door & sofa, facing +Z
+      const scW = 0.94;
+      const scD = 0.34;
+      const scH = 0.72;
+
+      // 4 tapered legs + silver ferrules
+      [
+        [-scW / 2 + 0.055, -scD / 2 + 0.055],
+        [scW / 2 - 0.055, -scD / 2 + 0.055],
+        [-scW / 2 + 0.055, scD / 2 - 0.055],
+        [scW / 2 - 0.055, scD / 2 - 0.055],
+      ].forEach(([lx, lz]) => {
+        const scLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.013, 0.09, 10), blackLacquerMat);
+        scLeg.position.set(lx, 0.045, lz);
+        scLeg.castShadow = true;
+        shoeCabGroup.add(scLeg);
+        const scFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.024, 10), antiqueSilverMat);
+        scFerrule.position.set(lx, 0.012, lz);
+        shoeCabGroup.add(scFerrule);
+      });
+
+      // Open two-shelf cabinet carcass + scalloped lavender lace valence
+      const scBottomShelf = new THREE.Mesh(new THREE.BoxGeometry(scW, 0.028, scD), blackLacquerMat);
+      scBottomShelf.position.y = 0.104;
+      scBottomShelf.castShadow = true;
+      scBottomShelf.receiveShadow = true;
+      shoeCabGroup.add(scBottomShelf);
+
+      const scMidShelf = new THREE.Mesh(new THREE.BoxGeometry(scW - 0.04, 0.024, scD - 0.02), blackLacquerMat);
+      scMidShelf.position.y = 0.39;
+      scMidShelf.castShadow = true;
+      scMidShelf.receiveShadow = true;
+      shoeCabGroup.add(scMidShelf);
+
+      [-scW / 2 + 0.018, scW / 2 - 0.018].forEach((sx) => {
+        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.032, scH - 0.12, scD), blackLacquerMat);
+        sideWall.position.set(sx, 0.09 + (scH - 0.12) / 2, 0);
+        sideWall.castShadow = true;
+        shoeCabGroup.add(sideWall);
+      });
+
+      const scBackPanel = new THREE.Mesh(new THREE.BoxGeometry(scW - 0.04, scH - 0.12, 0.02), charcoalVelvetMat);
+      scBackPanel.position.set(0, 0.09 + (scH - 0.12) / 2, -scD / 2 + 0.01);
+      shoeCabGroup.add(scBackPanel);
+
+      const scTop = new THREE.Mesh(new THREE.BoxGeometry(scW + 0.03, 0.032, scD + 0.03), blackLacquerMat);
+      scTop.position.y = scH - 0.016;
+      scTop.castShadow = true;
+      scTop.receiveShadow = true;
+      shoeCabGroup.add(scTop);
+
+      const scTopTrim = new THREE.Mesh(new THREE.BoxGeometry(scW + 0.04, 0.012, scD + 0.04), softLilacSatinMat);
+      scTopTrim.position.y = scH - 0.036;
+      shoeCabGroup.add(scTopTrim);
+
+      const scApronLace = new THREE.Mesh(new THREE.PlaneGeometry(scW - 0.04, 0.075), lavLaceShortMat);
+      scApronLace.position.set(0, scH - 0.075, scD / 2 + 0.008);
+      shoeCabGroup.add(scApronLace);
+
+      // Delicate round lace doily on shoe cabinet top
+      const scTopDoily = new THREE.Mesh(
+        new THREE.CircleGeometry(0.13, 24),
+        new THREE.MeshStandardMaterial({
+          map: roundRugTex,
+          transparent: true,
+          alphaTest: 0.15,
+          roughness: 0.85,
+        })
+      );
+      scTopDoily.rotation.x = -Math.PI / 2;
+      scTopDoily.position.set(0, scH + 0.002, 0.01);
+      shoeCabGroup.add(scTopDoily);
+
+      // Four Pairs of Slippers Neatly Arranged on the Two Shelves (2 pairs upper shelf + 2 pairs lower shelf)
+      const slipperPairs: Array<{
+        x: number;
+        y: number;
+        z: number;
+        rotY: number;
+        upperMat: THREE.Material;
+        trimMat: THREE.Material;
+        soleMat: THREE.Material;
+      }> = [
+        { x: -0.21, y: 0.402, z: 0.02, rotY: 0.05, upperMat: lightPurpleVelvetMat, trimMat: blkLaceShortMat, soleMat: blackLacquerMat },
+        { x: 0.21, y: 0.402, z: 0.02, rotY: -0.05, upperMat: charcoalVelvetMat, trimMat: lavLaceShortMat, soleMat: blackLacquerMat },
+        { x: -0.21, y: 0.118, z: 0.02, rotY: -0.04, upperMat: softLilacSatinMat, trimMat: lavLaceShortMat, soleMat: charcoalVelvetMat },
+        { x: 0.21, y: 0.118, z: 0.02, rotY: 0.04, upperMat: blackLacquerMat, trimMat: softLilacSatinMat, soleMat: lightPurpleVelvetMat },
+      ];
+      slipperPairs.forEach((sp) => {
+        const pairGrp = new THREE.Group();
+        pairGrp.position.set(sp.x, sp.y, sp.z);
+        pairGrp.rotation.y = sp.rotY;
+        [-0.056, 0.056].forEach((sx, footIdx) => {
+          const slipper = new THREE.Group();
+          slipper.position.set(sx, 0, 0);
+          slipper.rotation.y = footIdx === 0 ? 0.04 : -0.04;
+
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.018, 0.22), sp.soleMat);
+          sole.position.y = 0.009;
+          sole.castShadow = true;
+          slipper.add(sole);
+
+          const toeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.018, 12), sp.soleMat);
+          toeCap.position.set(0, 0.009, 0.105);
+          slipper.add(toeCap);
+
+          const vamp = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.043, 0.045, 0.115, 14, 1, false, 0, Math.PI),
+            sp.upperMat
+          );
+          vamp.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+          vamp.scale.set(1.0, 0.88, 1.0);
+          vamp.position.set(0, 0.018, 0.045);
+          vamp.castShadow = true;
+          slipper.add(vamp);
+
+          const bowOrLace = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.016, 0.022), sp.trimMat);
+          bowOrLace.position.set(0, 0.056, 0.045);
+          slipper.add(bowOrLace);
+
+          pairGrp.add(slipper);
+        });
+        shoeCabGroup.add(pairGrp);
+      });
+
+      blGroup.add(shoeCabGroup);
+
+      // 10E. Floor Beside Wardrobe (X = +0.24, Z = +3.10): Light-Purple Cardboard Box with Handwritten White Paper Note「稚靜シリウス」
+      const createLightPurpleCardboardTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        ctx.fillStyle = '#cdb4ed';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle corrugated kraft & pastel lavender paper fibers
+        for (let y = 0; y < 512; y += 6) {
+          ctx.fillStyle = (y / 6) % 2 === 0 ? 'rgba(138, 100, 185, 0.10)' : 'rgba(245, 236, 255, 0.12)';
+          ctx.fillRect(0, y, 512, 3);
+        }
+        for (let i = 0; i < 600; i++) {
+          const fx = ((Math.sin(i * 41.7) * 0.5 + 0.5) * 512);
+          const fy = ((Math.cos(i * 63.3) * 0.5 + 0.5) * 512);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(105, 72, 150, 0.14)' : 'rgba(255, 255, 255, 0.16)';
+          ctx.fillRect(fx, fy, 4 + (i % 6), 1.5);
+        }
+
+        ctx.strokeStyle = 'rgba(116, 82, 165, 0.35)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 506, 506);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const createHandwrittenPaperNoteTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 576;
+        const ctx = c.getContext('2d');
+        if (!ctx) return new THREE.Texture();
+
+        // Matte crisp white note paper
+        ctx.fillStyle = '#fcfbfe';
+        ctx.fillRect(0, 0, 1024, 576);
+
+        // Subtle natural paper texture & faint soft edge border
+        for (let i = 0; i < 240; i++) {
+          const px = ((Math.sin(i * 29.1) * 0.5 + 0.5) * 1024);
+          const py = ((Math.cos(i * 53.7) * 0.5 + 0.5) * 576);
+          ctx.fillStyle = 'rgba(180, 165, 200, 0.06)';
+          ctx.fillRect(px, py, 3, 3);
+        }
+        ctx.strokeStyle = 'rgba(190, 175, 210, 0.32)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(8, 8, 1008, 560);
+
+        // Hand-lettered ink characters: 「稚靜シリウス」 with subtle organic placement & tilt
+        const chars = [
+          { ch: '稚', x: 146, y: 318, rot: -0.045, size: 128 },
+          { ch: '靜', x: 298, y: 312, rot: 0.032, size: 126 },
+          { ch: 'シ', x: 454, y: 316, rot: -0.028, size: 118 },
+          { ch: 'リ', x: 584, y: 320, rot: 0.04, size: 116 },
+          { ch: 'ウ', x: 716, y: 312, rot: -0.025, size: 118 },
+          { ch: 'ス', x: 856, y: 318, rot: 0.035, size: 116 },
+        ];
+
+        chars.forEach(({ ch, x, y, rot, size }) => {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `600 ${size}px "KaiTi", "DFKai-SB", "BiauKai", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK TC", "PMingLiU", cursive, serif`;
+          ctx.fillStyle = '#181224';
+          ctx.strokeStyle = '#181224';
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(ch, 0, 0);
+          ctx.fillText(ch, 0, 0);
+          ctx.restore();
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        extraRoomTexturesToDispose.push(tex);
+        return tex;
+      };
+
+      const cardboardBoxGroup = new THREE.Group();
+      cardboardBoxGroup.position.set(0.24, 0, 3.10);
+      cardboardBoxGroup.rotation.y = Math.PI + 0.24; // Directly beside wardrobe left side, angled toward room center
+
+      const boxW = 0.48;
+      const boxH = 0.38;
+      const boxD = 0.40;
+      const lightPurpleCardboardMat = new THREE.MeshStandardMaterial({
+        map: createLightPurpleCardboardTex(),
+        roughness: 0.84,
+        metalness: 0.02,
+      });
+      const boxMainBody = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), lightPurpleCardboardMat);
+      boxMainBody.position.y = boxH / 2;
+      boxMainBody.castShadow = true;
+      boxMainBody.receiveShadow = true;
+      cardboardBoxGroup.add(boxMainBody);
+
+      // Folded corrugated top flaps & packing tape seam
+      [-boxD * 0.245, boxD * 0.245].forEach((fz) => {
+        const flap = new THREE.Mesh(
+          new THREE.BoxGeometry(boxW - 0.008, 0.010, boxD * 0.485),
+          lightPurpleCardboardMat
+        );
+        flap.position.set(0, boxH + 0.004, fz);
+        flap.receiveShadow = true;
+        cardboardBoxGroup.add(flap);
+      });
+      const packingTape = new THREE.Mesh(
+        new THREE.BoxGeometry(boxW + 0.01, 0.004, 0.056),
+        new THREE.MeshStandardMaterial({
+          color: 0xf4edff,
+          roughness: 0.32,
+          transparent: true,
+          opacity: 0.78,
+        })
+      );
+      packingTape.position.set(0, boxH + 0.010, 0);
+      cardboardBoxGroup.add(packingTape);
+
+      // White paper sheet taped to front face of cardboard box with handwritten「稚靜シリウス」
+      const notePaper = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.35, 0.195),
+        new THREE.MeshStandardMaterial({
+          map: createHandwrittenPaperNoteTex(),
+          roughness: 0.86,
+        })
+      );
+      notePaper.position.set(0, boxH * 0.54, boxD / 2 + 0.004);
+      notePaper.rotation.z = -0.022;
+      cardboardBoxGroup.add(notePaper);
+
+      // Small lavender washi-tape strips securing the white paper sheet corners
+      const washiMat = new THREE.MeshStandardMaterial({
+        color: 0xe9d5ff,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.82,
+      });
+      [
+        [-0.165, boxH * 0.54 + 0.09, 0.55],
+        [0.165, boxH * 0.54 + 0.084, -0.52],
+      ].forEach(([tx, ty, trot]) => {
+        const tapeCorner = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.020), washiMat);
+        tapeCorner.position.set(tx, ty, boxD / 2 + 0.006);
+        tapeCorner.rotation.z = trot;
+        cardboardBoxGroup.add(tapeCorner);
+      });
+
+      blGroup.add(cardboardBoxGroup);
+
+      // Soft gallery spotlight illuminating the Sirius tapestry & designer sofa
+      const tapLight = new THREE.PointLight(0xe9d5ff, 1.15, 7.6, 1.10);
+      tapLight.position.set(-0.45, 2.55, -2.35);
+      blGroup.add(tapLight);
+
+      // Remaining Framed Lace Cameo Artworks (Butterfly moved left directly above drawer cabinet; Rose on back wall; Moon in reading corner)
+      const artPlacements: Array<{
+        pos: [number, number, number];
+        rotY: number;
+        variant: 'rose' | 'moon' | 'butterfly';
+      }> = [
+        { pos: [-4.97, 1.66, -0.98], rotY: Math.PI / 2, variant: 'butterfly' },
+        { pos: [-0.95, 1.68, 3.47], rotY: Math.PI, variant: 'rose' },
+        { pos: [1.97, 1.66, 2.04], rotY: -Math.PI / 2, variant: 'moon' },
+      ];
+      artPlacements.forEach(({ pos, rotY, variant }) => {
+        const frameGroup = new THREE.Group();
+        frameGroup.position.set(pos[0], pos[1], pos[2]);
+        frameGroup.rotation.y = rotY;
+        const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.84, 0.04), blackLacquerMat);
+        outerFrame.castShadow = true;
+        frameGroup.add(outerFrame);
+        const innerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.76, 0.044), softLilacSatinMat);
+        frameGroup.add(innerTrim);
+        const canvasPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.54, 0.70),
+          new THREE.MeshStandardMaterial({
+            map: createLaceArtTex(variant),
+            roughness: 0.55,
+          })
+        );
+        canvasPlane.position.z = 0.025;
+        frameGroup.add(canvasPlane);
+        blGroup.add(frameGroup);
+      });
+
+      scene.add(blGroup);
+    };
+
+    buildBlackLaceRoom();
+
     // --- 5C. CYAN FOYERS: 2F FOYER (「二樓的門廊」) & CLONED B1 FOYER (「地下一樓的門廊」) ---
     // X ∈ [-5.0, +7.0] (12m wide front/back walls), Z ∈ [-3.5, +0.5] (4m deep side walls), 鎖視角, 雙門
     const CY_WIDTH = 12.0;
@@ -15858,7 +19857,7 @@ export const Room3DScene: React.FC = () => {
       foyerState.defaultPlaqueTitle = defaultFloorLabel;
       foyerState.plaqueTitles = isB1Foyer
         ? { 0: '有的沒的雜物間', 3: '樓梯' }
-        : { 3: '樓梯' };
+        : { 1: '稚靜シリウス', 3: '樓梯' };
       farDoorState.defaultPlaqueTitle = defaultFloorLabel;
       farDoorState.plaqueTitles = isB1Foyer
         ? { 0: '啊璃的模型屋', 3: '啊璃的宿舍' }
@@ -19482,6 +23481,14 @@ export const Room3DScene: React.FC = () => {
     const PINK_BOARD_VIEW_POS = new THREE.Vector3(-1.72, 1.28, 1.96);
     const PINK_SHOWCASE_VIEW_POS = new THREE.Vector3(-0.44, 1.15, 0.72);
     const PINK_SECRET_VIEW_POS = new THREE.Vector3(-8.85, 1.32, 0.20);
+    const BL_DESK_VIEW_POS = new THREE.Vector3(-2.65, 1.32, 0.62);
+    const BL_CABINET_VIEW_POS = new THREE.Vector3(-0.35, 1.34, -1.05);
+    const BL_TABLE_VIEW_POS = new THREE.Vector3(-1.5, 1.04, -1.08);
+    const BL_BED_VIEW_POS = new THREE.Vector3(-3.15, 1.28, 1.48);
+    const BL_SOFA_SIT_POS = new THREE.Vector3(-0.45, 0.92, -2.92);
+    const BL_CHAIR1_SIT_POS = new THREE.Vector3(-4.16, 0.96, 1.52);
+    const BL_CHAIR2_SIT_POS = new THREE.Vector3(-4.16, 0.96, 0.08);
+    const BL_BED_LIE_POS = new THREE.Vector3(-4.52, 0.78, 2.90);
 
     // First-person straight slide-down curves (Pink Room lower circular capsule chute -> B4 front-left corner landing exit)
     const pinkSlideRideCurve = new THREE.CatmullRomCurve3([
@@ -19511,7 +23518,7 @@ export const Room3DScene: React.FC = () => {
       setIsPinkNavOpen(false);
       setIsBathNavOpen(false);
       if (lobbyRoomGroupRef.current) lobbyRoomGroupRef.current.visible = false;
-      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
         const rg = extraRoomsRef.current[roomId].roomGroup;
         if (rg) rg.visible = roomId === 'basement';
       });
@@ -19544,7 +23551,7 @@ export const Room3DScene: React.FC = () => {
       setIsBathNavOpen(false);
       bathWindowOpenRef.current = true;
       if (lobbyRoomGroupRef.current) lobbyRoomGroupRef.current.visible = false;
-      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
         const rg = extraRoomsRef.current[roomId].roomGroup;
         if (rg) rg.visible = roomId === 'bathroom';
       });
@@ -19624,7 +23631,7 @@ export const Room3DScene: React.FC = () => {
       const prevTarget = renderer.getRenderTarget();
       basementGroup.visible = false;
       if (lobbyRoomGroupRef.current) lobbyRoomGroupRef.current.visible = false;
-      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((rid) => {
+      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((rid) => {
         const rg = extraRoomsRef.current[rid].roomGroup;
         if (rg) rg.visible = false;
       });
@@ -19862,7 +23869,23 @@ export const Room3DScene: React.FC = () => {
                                   ? PINK_BOARD_VIEW_POS
                                   : viewLocationRef.current === 'showcase'
                                     ? PINK_SHOWCASE_VIEW_POS
-                                    : TABLE_VIEW_POS;
+                                    : viewLocationRef.current === 'bl_desk'
+                                      ? BL_DESK_VIEW_POS
+                                      : viewLocationRef.current === 'bl_cabinet'
+                                        ? BL_CABINET_VIEW_POS
+                                        : viewLocationRef.current === 'bl_table'
+                                          ? BL_TABLE_VIEW_POS
+                                          : viewLocationRef.current === 'bl_bed'
+                                            ? BL_BED_VIEW_POS
+                                            : viewLocationRef.current === 'bl_sofa'
+                                              ? BL_SOFA_SIT_POS
+                                              : viewLocationRef.current === 'bl_chair1'
+                                                ? BL_CHAIR1_SIT_POS
+                                                : viewLocationRef.current === 'bl_chair2'
+                                                  ? BL_CHAIR2_SIT_POS
+                                                  : viewLocationRef.current === 'bl_bed_lie'
+                                                    ? BL_BED_LIE_POS
+                                                    : TABLE_VIEW_POS;
         playerPosRef.current.x = THREE.MathUtils.damp(playerPosRef.current.x, targetPos.x, 4.6, delta);
         playerPosRef.current.y = THREE.MathUtils.damp(playerPosRef.current.y, targetPos.y, 4.6, delta);
         playerPosRef.current.z = THREE.MathUtils.damp(playerPosRef.current.z, targetPos.z, 4.6, delta);
@@ -19947,7 +23970,7 @@ export const Room3DScene: React.FC = () => {
           }
         }
       };
-      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+      (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
         animateDialState(extraRoomsRef.current[roomId]);
       });
       animateDialState(cyanFarDoorRef.current);
@@ -20104,6 +24127,17 @@ export const Room3DScene: React.FC = () => {
         recessedBookcaseGroupRef.current.position.set(curX, curY, -1.40);
       }
 
+      // Live quartz time update for the Kizuki Nao acrylic standee clock inside capsule headboard niche
+      if (naoClockHourRef.current && naoClockMinuteRef.current && naoClockSecondRef.current) {
+        const clockNow = new Date();
+        const cSec = clockNow.getSeconds();
+        const cMin = clockNow.getMinutes() + cSec / 60;
+        const cHr = (clockNow.getHours() % 12) + cMin / 60;
+        naoClockSecondRef.current.rotation.z = -(cSec / 60) * Math.PI * 2;
+        naoClockMinuteRef.current.rotation.z = -(cMin / 60) * Math.PI * 2;
+        naoClockHourRef.current.rotation.z = -(cHr / 12) * Math.PI * 2;
+      }
+
       // Dakimakura 7-click interactive animation inside Pink Room Upper Capsule Pod
       if (
         dakiGroupRef.current &&
@@ -20187,7 +24221,7 @@ export const Room3DScene: React.FC = () => {
         doorRattleTimerRef.current = Math.max(0, doorRattleTimerRef.current - delta);
         const wobble = Math.sin(doorRattleTimerRef.current * 42) * 0.014 * (doorRattleTimerRef.current / 0.35);
         if (lobbyDoorLeafPivotRef.current) lobbyDoorLeafPivotRef.current.rotation.y = wobble;
-        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
           const pivot = extraRoomsRef.current[roomId].doorLeafPivot;
           if (pivot) pivot.rotation.y = wobble;
         });
@@ -20195,7 +24229,7 @@ export const Room3DScene: React.FC = () => {
         if (cyanB1FarDoorRef.current.doorLeafPivot) cyanB1FarDoorRef.current.doorLeafPivot.rotation.y = wobble;
       } else {
         if (lobbyDoorLeafPivotRef.current) lobbyDoorLeafPivotRef.current.rotation.y = 0;
-        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
           const pivot = extraRoomsRef.current[roomId].doorLeafPivot;
           if (pivot) pivot.rotation.y = 0;
         });
@@ -20205,6 +24239,10 @@ export const Room3DScene: React.FC = () => {
 
       if (activeRoomRef.current === 'green' && greenScreenAnimatorRef.current) {
         greenScreenAnimatorRef.current.update(delta);
+      }
+
+      if (activeRoomRef.current === 'blacklace' && blackLaceCeilingAnimatorRef.current) {
+        blackLaceCeilingAnimatorRef.current.update(delta);
       }
 
       // Render active eyeball's live POV feed onto the B4 Basement giant monitor
@@ -20286,6 +24324,7 @@ export const Room3DScene: React.FC = () => {
       enterPortalRoomRef.current = null;
       getCarvedPlaqueTextureRef.current = null;
       greenScreenAnimatorRef.current = null;
+      blackLaceCeilingAnimatorRef.current = null;
       switchBasementEyeChannelRef.current = null;
       basementConsoleBtnRefs.current = [];
       basementScreenFocusSpotRef.current = null;
@@ -20538,6 +24577,7 @@ export const Room3DScene: React.FC = () => {
       brown: { name: '棕色大廳', floor: '2F', bgHex: 0x0c0907, ambientColor: 0xffecd6, ambientIntensity: 0.78, hemiSky: 0xfff5ea, hemiGround: 0x6e5844, hemiIntensity: 0.46, envIntensity: 0.27 },
       bathroom: { name: '洗手間/浴室', floor: 'B1', bgHex: 0x0e151c, ambientColor: 0xeaf6ff, ambientIntensity: 0.78, hemiSky: 0xf4fbff, hemiGround: 0x6b7c8a, hemiIntensity: 0.46, envIntensity: 0.34 },
       basement: { name: '地下密室', floor: 'B4', bgHex: 0x120d0a, ambientColor: 0xffe8d1, ambientIntensity: 0.82, hemiSky: 0xffeedd, hemiGround: 0x565a61, hemiIntensity: 0.56, envIntensity: 0.32 },
+      blacklace: { name: '稚靜シリウス', floor: '2F', bgHex: 0x100b18, ambientColor: 0xf4e8ff, ambientIntensity: 0.92, hemiSky: 0xfbf5ff, hemiGround: 0x5c3e78, hemiIntensity: 0.56, envIntensity: 0.34 },
     };
 
     // Switch behind-the-door room seamlessly across 1F, 2F, B1 & B4 rooms
@@ -20578,7 +24618,7 @@ export const Room3DScene: React.FC = () => {
         }
 
         if (lobbyRoomGroupRef.current) lobbyRoomGroupRef.current.visible = isLobby;
-        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement'] as const).forEach((roomId) => {
+        (['purple', 'green', 'gold', 'pink', 'cyan', 'cyan_b1', 'royalblue', 'brown', 'bathroom', 'basement', 'blacklace'] as const).forEach((roomId) => {
           const rg = extraRoomsRef.current[roomId].roomGroup;
           if (rg) rg.visible = targetRoom === roomId;
         });
@@ -20810,8 +24850,10 @@ export const Room3DScene: React.FC = () => {
         const nearDoor = extraRoomsRef.current.cyan;
         const farDoor = cyanFarDoorRef.current;
         if (nearDoor.doorHitbox && raycasterRef.current.intersectObject(nearDoor.doorHitbox, false).length > 0) {
-          // Near door (12m wall): only Left (idx 3) is Cyan -> returns to Lobby; others are Black
-          if (nearDoor.colorIdx === 3) {
+          // Near door (12m wall): Right (idx 1) is Light Purple -> Black & Purple Lace Room; Left (idx 3) is Cyan -> Lobby; others are Black
+          if (nearDoor.colorIdx === 1) {
+            handleEnterPortalRoom('blacklace', 'door');
+          } else if (nearDoor.colorIdx === 3) {
             handleEnterPortalRoom('lobby', 'door');
           } else {
             triggerLockedRattle();
@@ -21033,6 +25075,87 @@ export const Room3DScene: React.FC = () => {
             triggerLockedRattle();
           }
           return true;
+        }
+      } else if (currentRoom === 'blacklace') {
+        const doorHitbox = extraRoomsRef.current.blacklace.doorHitbox;
+        if (doorHitbox && raycasterRef.current.intersectObject(doorHitbox, false).length > 0) {
+          // Top (idx 0) is Silver -> returns to 二樓的門廊 facing Door 1 (這邊的門)
+          if (extraRoomsRef.current.blacklace.colorIdx === 0) {
+            handleEnterPortalRoom('cyan', 'door');
+          } else {
+            triggerLockedRattle();
+          }
+          return true;
+        }
+
+        // Interactive click zones in Black Lace Room: click sofa to sit, click desk chair to sit, click bed to lie down
+        const blInteractiveEntries: Array<{
+          hitbox: THREE.Mesh;
+          group: THREE.Group | null;
+          action: () => void;
+        }> = [];
+        if (blSofaHitboxRef.current) {
+          blInteractiveEntries.push({
+            hitbox: blSofaHitboxRef.current,
+            group: blSofaGroupRef.current,
+            action: () =>
+              handleSelectBlackLaceView(viewLocationRef.current === 'bl_sofa' ? 'bl_table' : 'bl_sofa'),
+          });
+        }
+        blChairHitboxesRef.current.forEach((chairHb, chairIdx) => {
+          const targetChairView = chairIdx === 0 ? 'bl_chair1' : 'bl_chair2';
+          blInteractiveEntries.push({
+            hitbox: chairHb,
+            group: blChairGroupsRef.current[chairIdx] ?? null,
+            action: () =>
+              handleSelectBlackLaceView(
+                viewLocationRef.current === targetChairView ? 'bl_desk' : targetChairView
+              ),
+          });
+        });
+        if (blBedHitboxRef.current) {
+          blInteractiveEntries.push({
+            hitbox: blBedHitboxRef.current,
+            group: blBedGroupRef.current,
+            action: () =>
+              handleSelectBlackLaceView(viewLocationRef.current === 'bl_bed_lie' ? 'bl_bed' : 'bl_bed_lie'),
+          });
+        }
+
+        if (blInteractiveEntries.length > 0) {
+          const hitList = raycasterRef.current.intersectObjects(
+            blInteractiveEntries.map((entry) => entry.hitbox),
+            false
+          );
+          if (hitList.length > 0) {
+            const closestHit = hitList[0];
+            const matchedEntry = blInteractiveEntries.find((entry) => entry.hitbox === closestHit.object);
+            if (matchedEntry) {
+              let occludedBySolid = false;
+              if (sceneRef.current && matchedEntry.group) {
+                const sceneHits = raycasterRef.current.intersectObjects(sceneRef.current.children, true);
+                const firstSolidHit = sceneHits.find((hit) => {
+                  if (!hit.object.visible || hit.object.name.includes('hitbox')) return false;
+                  let cur: THREE.Object3D | null = hit.object;
+                  while (cur) {
+                    if (cur === matchedEntry.group) return false;
+                    cur = cur.parent;
+                  }
+                  const mat = (hit.object as THREE.Mesh).material;
+                  if (!mat) return false;
+                  if (Array.isArray(mat)) return mat.some((m) => m.visible !== false);
+                  return mat.visible !== false;
+                });
+                if (firstSolidHit && firstSolidHit.distance < closestHit.distance - 0.16) {
+                  occludedBySolid = true;
+                }
+              }
+              if (!occludedBySolid) {
+                matchedEntry.action();
+                return true;
+              }
+            }
+          }
         }
       } else {
         const doorHitbox = extraRoomsRef.current[currentRoom].doorHitbox;
@@ -21582,6 +25705,55 @@ export const Room3DScene: React.FC = () => {
     }
   };
 
+  // Smoothly navigate inside Black Lace Room (door, desk, cabinets, round table, bed, or sit/lie click zones)
+  const handleSelectBlackLaceView = (
+    target:
+      | 'door'
+      | 'bl_desk'
+      | 'bl_cabinet'
+      | 'bl_table'
+      | 'bl_bed'
+      | 'bl_sofa'
+      | 'bl_chair1'
+      | 'bl_chair2'
+      | 'bl_bed_lie'
+  ) => {
+    normalizeCurrentYaw();
+    viewLocationRef.current = target;
+    setViewLocation(target);
+    if (target === 'bl_desk') {
+      targetYawRef.current = Math.PI / 2 - 0.06;
+      targetPitchRef.current = -0.12;
+    } else if (target === 'bl_cabinet') {
+      targetYawRef.current = -Math.PI / 2;
+      targetPitchRef.current = -0.04;
+    } else if (target === 'bl_table') {
+      targetYawRef.current = Math.PI;
+      targetPitchRef.current = -0.30;
+    } else if (target === 'bl_bed') {
+      targetYawRef.current = Math.PI - 0.38;
+      targetPitchRef.current = -0.18;
+    } else if (target === 'bl_sofa') {
+      targetYawRef.current = Math.PI;
+      targetPitchRef.current = -0.04;
+    } else if (target === 'bl_chair1') {
+      targetYawRef.current = Math.PI / 2 - 0.08;
+      targetPitchRef.current = -0.26;
+    } else if (target === 'bl_chair2') {
+      targetYawRef.current = Math.PI / 2;
+      targetPitchRef.current = -0.26;
+    } else if (target === 'bl_bed_lie') {
+      targetYawRef.current = -Math.PI / 2 + 0.16;
+      targetPitchRef.current = 0.34;
+    } else {
+      targetYawRef.current = CENTER_YAW;
+      targetPitchRef.current = 0;
+    }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(15); } catch {}
+    }
+  };
+
   // Apply look rotation: Lobby-style rooms (lobby, royalblue, brown) preserve T-shape bounds;
   // Cyan Foyers (2F & B1) lock camera angle; other rooms allow 360° horizontal + vertical look
   const applyLookDelta = (deltaX: number, deltaY: number, sensitivity: number) => {
@@ -21612,8 +25784,11 @@ export const Room3DScene: React.FC = () => {
       const isPurple = activeRoomRef.current === 'purple';
       const isBath = activeRoomRef.current === 'bathroom';
       const isBase = activeRoomRef.current === 'basement';
-      const OTHER_MIN_PITCH = ((isPink ? -48 : isPurple ? -32 : isBath ? -42 : isBase ? -52 : -14) * Math.PI) / 180;
-      const OTHER_MAX_PITCH = ((isPink ? 18 : isPurple ? 18 : isBath ? 22 : isBase ? 44 : 14) * Math.PI) / 180;
+      const isBlackLace = activeRoomRef.current === 'blacklace';
+      const OTHER_MIN_PITCH =
+        ((isPink ? -48 : isPurple ? -32 : isBath ? -42 : isBase ? -52 : isBlackLace ? -34 : -14) * Math.PI) / 180;
+      const OTHER_MAX_PITCH =
+        ((isPink ? 18 : isPurple ? 18 : isBath ? 22 : isBase ? 44 : isBlackLace ? 68 : 14) * Math.PI) / 180;
       targetPitchRef.current = THREE.MathUtils.clamp(
         targetPitchRef.current,
         OTHER_MIN_PITCH,
@@ -22284,7 +26459,48 @@ export const Room3DScene: React.FC = () => {
         </div>
       )}
 
-      {activeRoom !== 'lobby' && activeRoom !== 'pink' && activeRoom !== 'bathroom' && activeRoom !== 'basement' && (
+      {activeRoom === 'blacklace' && (
+        <div
+          className="absolute bottom-5 right-5 z-30 flex flex-col gap-1.5 min-w-[106px] bg-[#100a19]/88 backdrop-blur-md border border-purple-300/50 rounded-xl p-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.65)]"
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onMouseUp={(e) => e.stopPropagation()}
+        >
+          {(
+            [
+              { id: 'door', label: '去門前' },
+              { id: 'bl_desk', label: '去書桌前' },
+              { id: 'bl_cabinet', label: '去櫃子前' },
+              { id: 'bl_table', label: '去圓桌前' },
+              { id: 'bl_bed', label: '去床前' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSelectBlackLaceView(item.id);
+              }}
+              className={`w-full px-3 py-1.5 rounded-lg text-xs font-medium tracking-wide active:scale-95 transition-all cursor-pointer select-none border text-center ${
+                viewLocation === item.id
+                  ? 'bg-[#3b2061] border-purple-200 text-white shadow-[0_0_10px_rgba(216,180,254,0.42)]'
+                  : 'bg-[#1a1129]/85 border-purple-300/35 text-purple-100 hover:bg-[#2a1a42] hover:border-purple-200/75'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeRoom !== 'lobby' &&
+        activeRoom !== 'pink' &&
+        activeRoom !== 'bathroom' &&
+        activeRoom !== 'basement' &&
+        activeRoom !== 'blacklace' && (
         <div className="absolute bottom-5 right-5 z-30 flex flex-col gap-2.5">
           <button
             type="button"
